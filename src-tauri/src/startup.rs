@@ -459,8 +459,18 @@ pub(crate) fn start_core(app: &tauri::App, backend_version: String) -> Arc<App> 
         } else {
             None
         };
-        let _ = startup_core.try_dispatch(AppCommand::Auth(AuthCommand::Restore));
-        let _ = startup_core.try_dispatch(AppCommand::Session(SessionCommand::Hello));
+        if let Err(reason) = startup_core
+            .dispatch_and_wait(AppCommand::Auth(AuthCommand::Restore))
+            .await
+        {
+            tracing::warn!(%reason, "could not restore the startup sign-in");
+        }
+        if let Err(reason) = startup_core
+            .dispatch_and_wait(AppCommand::Session(SessionCommand::Hello))
+            .await
+        {
+            tracing::error!(%reason, "could not announce backend readiness");
+        }
         // After the settings, because a launch command of the player's own
         // means the runtime is not wanted, and the original game's folder
         // picked under Paths is where the check looks for the game.
