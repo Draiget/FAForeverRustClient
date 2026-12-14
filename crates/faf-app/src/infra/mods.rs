@@ -52,6 +52,7 @@ use faf_domain::state::{
 };
 use serde_json::Value;
 
+use crate::infra::display_mode::DisplayMode;
 use crate::infra::env_or;
 use crate::infra::jsonapi::{
     fetch_all_pages_with_progress, fetch_document, linked_player, meta_page_i32, rel_target,
@@ -1657,42 +1658,130 @@ fn build_active_mods_block(uids: &[String]) -> String {
 /// The `game.prefs` switch that lets a second Forged Alliance start.
 const DEBUG_FACILITIES_KEY: &str = "enable_debug_facilities";
 
-/// What a `game.prefs` the game has never written starts as: the flag, and the
-/// version FA checks before it accepts the file at all. Without
-/// `version.major = 1` FA renames the file `.bad` and starts from defaults,
-/// which is what became of a prefs file the Java client appended its flag to
-/// before the game had ever written one. FAF ships no `Installed.Prefs`, so
-/// defaults are all a first start has either way.
-const FRESH_GAME_PREFS: &str =
-    "version = {\n    major = 1\n}\ndebug = {\n    enable_debug_facilities = true\n}\n";
-
-/// Let a second Forged Alliance start while one is running.
+/// `contents` with `version = { major = 1 }`, or `None` when a top-level
+/// `version` is already there.
 ///
-/// FA refuses to: at startup it creates a named mutex, `SupComMutex`, and on
-/// finding one already there it says "Forged Alliance is already running" and
-/// exits. The mutex is system-wide, so a replay launched from its own install
-/// was refused just the same as one from the game's. The engine skips the
-/// check when `debug.enable_debug_facilities` is set in `game.prefs`, and the
-/// Java client sets it at every start for exactly this
-/// (`GamePrefsService.patchGamePrefsForMultiInstances`).
+/// FA checks `version.major == 1` before it accepts the file at all. Without
+/// it FA renames the file `.bad` and starts from defaults, which is what
+/// became of a prefs file the Java client appended its flag to before the game
+/// had ever written one. FAF ships no `Installed.Prefs`, so defaults are all a
+/// first start has either way.
+fn with_version(contents: &str) -> Option<String> {
+    if top_level_values(contents, "version").next().is_some() {
+        return None;
+    }
+    Some(append_block(contents, "version = {\n    major = 1\n}\n"))
+}
+
+/// Prepare `game.prefs` before launching Forged Alliance: enable
+/// `debug.enable_debug_facilities` so a second instance can start beside one
+/// already running, and seed a first profile called `profile_name` at the
+/// desktop's display mode when none is there yet.
+///
+/// FA refuses a second instance by default: at startup it creates a named
+/// mutex, `SupComMutex`, and on finding one already there it says "Forged
+/// Alliance is already running" and exits. The mutex is system-wide, so a
+/// replay launched from its own install was refused just the same as one from
+/// the game's. The engine skips the check when `debug.enable_debug_facilities`
+/// is set in `game.prefs`, and the Java client sets it at every start for
+/// exactly this (`GamePrefsService.patchGamePrefsForMultiInstances`).
 ///
 /// Here before every launch rather than once at startup. FA writes all of its
 /// prefs back from memory when it exits, so a flag added while a game is
 /// running is gone again when that game closes; a launch is when the file is
 /// read, and the instance about to start is the one that has to see it.
-pub(crate) async fn allow_second_game_instance() -> Result<(), String> {
-    allow_second_game_instance_at(game_prefs_path()).await
+///
+/// The same write gives a file without a profile its first one, called
+/// `profile_name`, at the desktop's display mode: see [`with_desktop_profile`].
+pub(crate) async fn prepare_game_prefs(profile_name: &str) -> Result<(), String> {
+    prepare_game_prefs_at(
+        game_prefs_path(),
+        profile_name,
+        crate::infra::display_mode::desktop_mode(),
+    )
+    .await
 }
 
-async fn allow_second_game_instance_at(path: PathBuf) -> Result<(), String> {
+/// `contents` with a first profile that starts the game at `mode`, or `None`
+/// when there is a profile already.
+///
+/// With no profile FA asks for 1024×768 at 60 Hz. Where the display cannot
+/// switch to that, the game fails before it has written any prefs, so every
+/// later start does the same.
+///
+/// Any top-level `profile` counts, even one whose braces do not balance: a
+/// second one would win in Lua and take the player's settings with it.
+fn with_desktop_profile(contents: &str, name: &str, mode: DisplayMode) -> Option<String> {
+    if top_level_values(contents, "profile").next().is_some() {
+        return None;
+    }
+    let name = name
+        .replace('\\', r"\\")
+        .replace('\'', r"\'")
+        .replace('\r', r"\r")
+        .replace('\n', r"\n");
+    let DisplayMode {
+        width,
+        height,
+        refresh_hz,
+    } = mode;
+    Some(append_block(
+        contents,
+        &format!(
+            "profile = {{
+    current = 1,
+    profiles = {{
+        {{
+            Name = '{name}',
+            options = {{
+                primary_adapter = '{width},{height},{refresh_hz}',
+            }},
+        }},
+    }},
+}}
+"
+        ),
+    ))
+}
+
+fn prepare_game_prefs_contents(
+    contents: &str,
+    profile_name: &str,
+    mode: Option<DisplayMode>,
+) -> Option<String> {
+    use std::borrow::Cow;
+
+    /// Run `step` on `current`, which it replaces when it changes anything.
+    fn apply(current: &mut Cow<'_, str>, step: impl FnOnce(&str) -> Option<String>) {
+        if let Some(next) = step(current) {
+            *current = Cow::Owned(next);
+        }
+    }
+
+    let mut current = Cow::Borrowed(contents);
+    apply(&mut current, with_version);
+    apply(&mut current, with_debug_facilities);
+    if let Some(mode) = mode {
+        apply(&mut current, |contents| {
+            with_desktop_profile(contents, profile_name, mode)
+        });
+    }
+    match current {
+        Cow::Owned(updated) => Some(updated),
+        Cow::Borrowed(_) => None,
+    }
+}
+
+async fn prepare_game_prefs_at(
+    path: PathBuf,
+    profile_name: &str,
+    mode: Option<DisplayMode>,
+) -> Result<(), String> {
     let _write = GAME_PREFS_WRITE.lock().await;
-    let updated = match tokio::fs::read_to_string(&path).await {
-        Ok(contents) => match with_debug_facilities(&contents) {
-            Some(updated) => updated,
-            None => return Ok(()),
-        },
+    let contents = match tokio::fs::read_to_string(&path).await {
+        Ok(contents) => contents,
         // A first start: the game writes this file only when it exits.
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => FRESH_GAME_PREFS.to_string(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         // Anything else is a file that exists and could not be read, and the
         // rule for that is the active mods' rule: leave it alone.
         Err(e) => {
@@ -1701,6 +1790,9 @@ async fn allow_second_game_instance_at(path: PathBuf) -> Result<(), String> {
                 path.display()
             ))
         }
+    };
+    let Some(updated) = prepare_game_prefs_contents(&contents, profile_name, mode) else {
+        return Ok(());
     };
     write_game_prefs(&path, updated).await
 }
@@ -2473,18 +2565,79 @@ active_mods = {
         assert!(updated.ends_with("debug = {\n    enable_debug_facilities = true\n}\n"));
     }
 
+    const DESKTOP: DisplayMode = DisplayMode {
+        width: 1920,
+        height: 1080,
+        refresh_hz: 120,
+    };
+
+    const FRESH_GAME_PREFS: &str =
+        "version = {\n    major = 1\n}\ndebug = {\n    enable_debug_facilities = true\n}\n";
+
+    /// The first profile for [`DESKTOP`], with `name` as the Lua spells it.
+    fn seeded_profile(name: &str) -> String {
+        format!(
+            "profile = {{
+    current = 1,
+    profiles = {{
+        {{
+            Name = '{name}',
+            options = {{
+                primary_adapter = '1920,1080,120',
+            }},
+        }},
+    }},
+}}
+"
+        )
+    }
+
     #[tokio::test]
     async fn a_missing_game_prefs_is_created_with_the_version_fa_accepts() {
-        let dir = std::env::temp_dir().join(format!("faf-prefs-{}", rand::random::<u64>()));
-        let path = dir.join("Gas Powered Games/Game.prefs");
-        allow_second_game_instance_at(path.clone()).await.unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Gas Powered Games/Game.prefs");
+        prepare_game_prefs_at(path.clone(), r"FAF_a'b\c", Some(DESKTOP))
+            .await
+            .unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("version = {\n    major = 1\n}"));
         assert!(debug_facilities_on(&written));
-        // Twice is once: the second call finds the flag and writes nothing.
-        allow_second_game_instance_at(path.clone()).await.unwrap();
+        assert_eq!(
+            written,
+            format!("{FRESH_GAME_PREFS}{}", seeded_profile(r"FAF_a\'b\\c"))
+        );
+        // Twice is once: the second call finds both and writes nothing.
+        prepare_game_prefs_at(path.clone(), "FAF_other", Some(DESKTOP))
+            .await
+            .unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
-        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn prefs_without_a_profile_gain_one_once_the_desktop_mode_is_known() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Game.prefs");
+        // No mode: the file a failed first launch leaves behind.
+        prepare_game_prefs_at(path.clone(), "FAF_me", None)
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), FRESH_GAME_PREFS);
+        prepare_game_prefs_at(path.clone(), "FAF_me", Some(DESKTOP))
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("{FRESH_GAME_PREFS}{}", seeded_profile("FAF_me"))
+        );
+    }
+
+    #[test]
+    fn a_profile_that_is_already_there_is_never_joined_by_a_second() {
+        let own = "profile = {\n    current = 1,\n    profiles = {\n        { Name = 'me', options = { primary_adapter = '1024,768,60' } }\n    }\n}\n";
+        assert_eq!(with_desktop_profile(own, "FAF_me", DESKTOP), None);
+        // Cut off halfway: still the player's, and a second `profile` would win.
+        let cut_off = "version = {\n    major = 1\n}\nprofile = {\n    current = 1,\n";
+        assert_eq!(with_desktop_profile(cut_off, "FAF_me", DESKTOP), None);
     }
 
     /// Regression: replacing an existing block must never leave a doubled
