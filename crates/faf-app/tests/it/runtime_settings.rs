@@ -13,9 +13,11 @@ use faf_app::ports::{
     ReplayPlaybackPort, SettingsPort,
 };
 use faf_app::Ports;
+use faf_domain::state::settings::GamePreferencesPatch;
 use faf_domain::state::{
-    LiveReplayTarget, PathPreferences, ResolvedPaths, SettingsCommand, SettingsState,
+    LiveReplayTarget, ModsEvent, PathPreferences, ResolvedPaths, SettingsCommand, SettingsState,
 };
+use faf_domain::AppEvent;
 
 use crate::support;
 
@@ -389,5 +391,117 @@ async fn picking_the_original_game_remembers_it_for_the_updater() {
             .map(|paths| paths.original_game_dir.clone()),
         Some(ORIGINAL.to_string()),
         "and handed to the updater now, not at the next start"
+    );
+}
+
+#[derive(Default)]
+struct PrefsTrackingPaths {
+    launch_arguments: Mutex<Vec<String>>,
+}
+
+impl PathsPort for PrefsTrackingPaths {
+    fn set_overrides(&self, _preferences: PathPreferences) {}
+
+    fn set_launch_arguments(&self, arguments: &[String]) {
+        *self.launch_arguments.lock().unwrap() = arguments.to_vec();
+    }
+
+    fn resolved(&self) -> ResolvedPaths {
+        let arguments = self.launch_arguments.lock().unwrap();
+        let prefs = arguments
+            .iter()
+            .position(|arg| arg.eq_ignore_ascii_case("/prefs"))
+            .and_then(|i| arguments.get(i + 1))
+            .cloned()
+            .unwrap_or_else(|| "Game.prefs".into());
+        ResolvedPaths {
+            game_prefs_path: prefs,
+            ..ResolvedPaths::default()
+        }
+    }
+}
+
+#[tokio::test]
+async fn changing_prefs_launch_argument_updates_resolved_path_and_reloads_installed_mods() {
+    let ports = Ports {
+        settings: Arc::new(StoredSettings(SettingsState::default())),
+        process: Arc::new(RecordingProcess::default()),
+        paths: Arc::new(PrefsTrackingPaths::default()),
+        ..fake_ports()
+    };
+    let app = support::start(ports);
+    let mut events = app.subscribe();
+    let mut mod_reloads = || {
+        let mut count = 0;
+        while let Ok(event) = events.try_recv() {
+            if matches!(event, AppEvent::Mods(ModsEvent::InstalledLoading)) {
+                count += 1;
+            }
+        }
+        count
+    };
+    app.dispatch_and_wait(SettingsCommand::Load.into())
+        .await
+        .unwrap();
+    assert_eq!(
+        app.snapshot().install.resolved.game_prefs_path,
+        "Game.prefs"
+    );
+    assert_eq!(mod_reloads(), 0);
+
+    // Unrelated argument edits do not change game.prefs or reload installed mods.
+    app.dispatch_and_wait(
+        SettingsCommand::PatchGame {
+            patch: Box::new(GamePreferencesPatch {
+                additional_arguments: Some(vec!["/windowed".into()]),
+                ..GamePreferencesPatch::default()
+            }),
+        }
+        .into(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        app.snapshot().install.resolved.game_prefs_path,
+        "Game.prefs"
+    );
+    assert_eq!(mod_reloads(), 0);
+
+    // Adding `/prefs` updates the resolved path and reloads installed mods.
+    app.dispatch_and_wait(
+        SettingsCommand::PatchGame {
+            patch: Box::new(GamePreferencesPatch {
+                additional_arguments: Some(vec!["/prefs".into(), "Other.prefs".into()]),
+                ..GamePreferencesPatch::default()
+            }),
+        }
+        .into(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        app.snapshot().install.resolved.game_prefs_path,
+        "Other.prefs"
+    );
+    assert_eq!(mod_reloads(), 1);
+}
+
+#[tokio::test]
+async fn loading_settings_with_prefs_launch_argument_resolves_that_file() {
+    let mut settings = SettingsState::default();
+    settings.game.additional_arguments = vec!["/prefs".into(), "Other.prefs".into()];
+    let ports = Ports {
+        settings: Arc::new(StoredSettings(settings)),
+        process: Arc::new(RecordingProcess::default()),
+        paths: Arc::new(PrefsTrackingPaths::default()),
+        ..fake_ports()
+    };
+    let app = support::start(ports);
+    app.dispatch_and_wait(SettingsCommand::Load.into())
+        .await
+        .unwrap();
+    assert_eq!(
+        app.snapshot().install.resolved.game_prefs_path,
+        "Other.prefs"
     );
 }
