@@ -1624,10 +1624,7 @@ fn prefs_arguments(
     let Some(path) = configured else {
         return Vec::new();
     };
-    if additional
-        .iter()
-        .any(|argument| argument.eq_ignore_ascii_case("/prefs"))
-    {
+    if crate::infra::paths::PrefsArgument::is_present(additional) {
         return Vec::new();
     }
     match prefs_relative_to(prefs_dir, path, wrapped) {

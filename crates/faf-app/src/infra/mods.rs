@@ -62,6 +62,7 @@ use crate::infra::metadata_file::{
     read_bounded_to_string, read_bounded_to_string_async, truncated, MAX_DESCRIPTION_BYTES,
     MAX_IDENTIFIER_BYTES, MAX_METADATA_BYTES, MAX_NAME_BYTES,
 };
+use crate::infra::paths::PrefsArgument;
 use crate::infra::review_totals::{self, ReviewTotal, Subject};
 use crate::infra::vault_install::{
     archive_root_name, bounded_body_with_progress, install_archive, replace_archive, validate_url,
@@ -1282,20 +1283,58 @@ const GAME_PREFS_DIR: [&str; 2] = ["Gas Powered Games", "Supreme Commander Forge
 /// toggle wrote a file the game never reads (#283).
 const GAME_PREFS_FILE: &str = "Game.prefs";
 
-/// The prefs file under `local`: the one on disk in whatever letter case it
-/// has, or where the game would write it when there is none yet.
-fn game_prefs_in(local: &Path) -> PathBuf {
-    let dir = GAME_PREFS_DIR
-        .iter()
-        .fold(local.to_path_buf(), |path, part| path.join(part));
-    let existing = std::fs::read_dir(&dir).ok().and_then(|entries| {
+/// A prefs file inside `dir`: the one on disk in whatever letter case it has,
+/// or `dir.join(name)` when none matches yet.
+fn prefs_file_in(dir: &Path, name: &str) -> PathBuf {
+    let existing = std::fs::read_dir(dir).ok().and_then(|entries| {
         entries.flatten().map(|entry| entry.path()).find(|path| {
             path.file_name()
-                .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(GAME_PREFS_FILE))
+                .is_some_and(|found| found.to_string_lossy().eq_ignore_ascii_case(name))
                 && path.is_file()
         })
     });
-    existing.unwrap_or_else(|| dir.join(GAME_PREFS_FILE))
+    existing.unwrap_or_else(|| dir.join(name))
+}
+
+/// The game's preference folder under `local`.
+fn game_prefs_dir_in(local: &Path) -> PathBuf {
+    GAME_PREFS_DIR
+        .iter()
+        .fold(local.to_path_buf(), |path, part| path.join(part))
+}
+
+/// The prefs file under `local`: the one on disk in whatever letter case it
+/// has, or where the game would write it when there is none yet.
+fn game_prefs_in(local: &Path) -> PathBuf {
+    prefs_file_in(&game_prefs_dir_in(local), GAME_PREFS_FILE)
+}
+
+/// Resolve which `game.prefs` file the client should read and edit.
+///
+/// A usable `/prefs` in launch arguments wins over everything else. Any other
+/// `/prefs` still stops the launcher from adding Settings' `game.prefs`
+/// (`prefs_arguments`), so `configured` is skipped too: it is not the file the
+/// game opens. Without a value that is the game's own `Game.prefs`; with one
+/// the game cannot open, it is no file at all, and the game's own stands in
+/// for it here.
+fn resolve_game_prefs_path(
+    argument: PrefsArgument,
+    configured: Option<PathBuf>,
+    env_override: Option<PathBuf>,
+    prefs_dir: impl FnOnce() -> PathBuf,
+) -> PathBuf {
+    match argument {
+        PrefsArgument::Relative(relative) => {
+            let (dir, name) = relative.dir_and_file(prefs_dir());
+            prefs_file_in(&dir, name)
+        }
+        PrefsArgument::Absent => configured
+            .or(env_override)
+            .unwrap_or_else(|| prefs_file_in(&prefs_dir(), GAME_PREFS_FILE)),
+        PrefsArgument::MissingValue | PrefsArgument::Unopenable => {
+            env_override.unwrap_or_else(|| prefs_file_in(&prefs_dir(), GAME_PREFS_FILE))
+        }
+    }
 }
 
 /// FA's own `game.prefs` file: `%LOCALAPPDATA%\Gas Powered Games\Supreme
@@ -1309,16 +1348,26 @@ fn game_prefs_in(local: &Path) -> PathBuf {
 /// written to, so the client reads no mods, writes an `active_mods` block
 /// nothing loads, and every mod toggle silently does nothing. The configured
 /// prefix therefore comes first: see [`wine_local_app_data`].
+///
+/// A `/prefs` typed into the launch arguments comes before all of that, since
+/// it is the file the game then opens (see [`PrefsArgument`]).
 pub(crate) fn game_prefs_path() -> PathBuf {
-    if let Some(path) = crate::infra::paths::game_prefs_path() {
-        return path;
-    }
-    if let Ok(path) = std::env::var("FAF_GAME_PREFS_PATH") {
-        if !path.is_empty() {
-            return PathBuf::from(path);
-        }
-    }
-    game_prefs_in(&game_local_app_data())
+    game_prefs_path_for(crate::infra::paths::prefs_argument())
+}
+
+/// [`game_prefs_path`] for a `/prefs` argument the caller has already read, so
+/// what it checked about that argument holds for the path as well.
+fn game_prefs_path_for(argument: PrefsArgument) -> PathBuf {
+    let env_override = std::env::var("FAF_GAME_PREFS_PATH")
+        .ok()
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+    resolve_game_prefs_path(
+        argument,
+        crate::infra::paths::game_prefs_path(),
+        env_override,
+        game_prefs_dir,
+    )
 }
 
 /// The folder the game itself opens its preferences in, whichever file the
@@ -1328,9 +1377,7 @@ pub(crate) fn game_prefs_path() -> PathBuf {
 /// The game's `/prefs` argument names a file relative to this folder, not a
 /// path (#774), so the launcher needs the folder to say where a chosen file is.
 pub(crate) fn game_prefs_dir() -> PathBuf {
-    GAME_PREFS_DIR
-        .iter()
-        .fold(game_local_app_data(), |path, part| path.join(part))
+    game_prefs_dir_in(&game_local_app_data())
 }
 
 /// `%LOCALAPPDATA%` as the game sees it: this machine's own on Windows, the
@@ -1693,9 +1740,18 @@ fn with_version(contents: &str) -> Option<String> {
 ///
 /// The same write gives a file without a profile its first one, called
 /// `profile_name`, at the desktop's display mode: see [`with_desktop_profile`].
+///
+/// Nothing is written for a `/prefs` the game cannot open: it reads no file,
+/// and the one this would write is not it ([`PrefsArgument::Unopenable`]).
 pub(crate) async fn prepare_game_prefs(profile_name: &str) -> Result<(), String> {
+    // Read once: a settings change between the check and the path would
+    // otherwise let them disagree.
+    let argument = crate::infra::paths::prefs_argument();
+    if argument == PrefsArgument::Unopenable {
+        return Err("the /prefs launch argument names no file the game can open".into());
+    }
     prepare_game_prefs_at(
-        game_prefs_path(),
+        game_prefs_path_for(argument),
         profile_name,
         crate::infra::display_mode::desktop_mode(),
     )
@@ -2638,6 +2694,55 @@ active_mods = {
         // Cut off halfway: still the player's, and a second `profile` would win.
         let cut_off = "version = {\n    major = 1\n}\nprofile = {\n    current = 1,\n";
         assert_eq!(with_desktop_profile(cut_off, "FAF_me", DESKTOP), None);
+    }
+
+    #[test]
+    fn a_relative_prefs_argument_with_parent_steps_resolves_cleanly_without_existing_intermediate_dirs(
+    ) {
+        let root = tempfile::tempdir().unwrap();
+        let parent = root.path().join("Gas Powered Games");
+        std::fs::create_dir_all(&parent).unwrap();
+        // Existing prefs file one folder up, spelled in lower case, while the
+        // game's own preference folder does not exist yet.
+        let existing = parent.join("other.prefs");
+        std::fs::write(&existing, "version = { major = 1 }\n").unwrap();
+        let missing_prefs_dir = parent.join("Supreme Commander Forged Alliance");
+
+        let args = ["/prefs", r"..\Other.prefs"];
+        let resolved = resolve_game_prefs_path(PrefsArgument::parse(&args), None, None, || {
+            missing_prefs_dir.clone()
+        });
+        assert_eq!(resolved, existing);
+
+        // An intermediate folder that collapses away should also leave no `..`.
+        let nested_args = ["/prefs", r"sub\..\Other.prefs"];
+        let nested =
+            resolve_game_prefs_path(PrefsArgument::parse(&nested_args), None, None, || {
+                missing_prefs_dir.clone()
+            });
+        assert_eq!(nested, missing_prefs_dir.join("Other.prefs"));
+    }
+
+    #[test]
+    fn an_unusable_prefs_argument_does_not_fall_back_to_settings_game_prefs() {
+        let chosen = PathBuf::from("C:/custom/Other.prefs");
+        let default_dir = PathBuf::from("C:/default");
+
+        // Absent `/prefs`: uses Settings' choice without touching `prefs_dir`.
+        assert_eq!(
+            resolve_game_prefs_path(PrefsArgument::Absent, Some(chosen.clone()), None, || {
+                panic!("prefs_dir should not be queried when /prefs is absent")
+            }),
+            chosen
+        );
+
+        // Unopenable `/prefs`: suppresses Settings' `game_prefs_path`, matching `prefs_arguments`.
+        assert_eq!(
+            resolve_game_prefs_path(PrefsArgument::Unopenable, Some(chosen), None, || {
+                default_dir.clone()
+            }),
+            default_dir.join(GAME_PREFS_FILE)
+        );
     }
 
     /// Regression: replacing an existing block must never leave a doubled

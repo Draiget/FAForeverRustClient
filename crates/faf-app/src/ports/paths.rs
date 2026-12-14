@@ -18,6 +18,11 @@ pub trait PathsPort: Send + Sync {
     /// variable and then to discovery, exactly as before this was settable.
     fn set_overrides(&self, preferences: PathPreferences);
 
+    /// Update the `/prefs` target derived from Settings, Game launch arguments.
+    ///
+    /// Defaulted to nothing for path ports that resolve no real files.
+    fn set_launch_arguments(&self, _arguments: &[String]) {}
+
     /// Where those locations point once the overrides, the environment and
     /// discovery have all had their say.
     ///
