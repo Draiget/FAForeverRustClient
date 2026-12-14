@@ -1534,8 +1534,17 @@ async fn update_active_mod_uids_at(
     // Replaced in one step, never truncated and rewritten: a crash or power
     // loss halfway through a plain write left FA a cut-off file, and FA throws
     // the whole of an unreadable `game.prefs` away, hotkeys and all.
-    let target = path.clone();
+    write_game_prefs(&path, updated).await
+}
+
+/// Replace `path` with `updated` in one step, creating its folder first: a
+/// first start has none yet. A caller that just read the file finds it there.
+async fn write_game_prefs(path: &Path, updated: String) -> Result<(), String> {
+    let target = path.to_path_buf();
     tokio::task::spawn_blocking(move || {
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         crate::infra::settings_file::write_atomically(&target, updated.as_bytes())
     })
     .await
@@ -1574,20 +1583,8 @@ fn find_active_mods_block(contents: &str) -> Option<(usize, usize)> {
                 // All slices above borrow from `contents`, so the remaining
                 // length gives the brace's byte offset directly.
                 let brace_start = contents.len() - after_eq.len();
-                let mut depth = 0i32;
-                for (i, c) in contents[brace_start..].char_indices() {
-                    match c {
-                        '{' => depth += 1,
-                        '}' => {
-                            depth -= 1;
-                            if depth == 0 {
-                                return Some((start, brace_start + i));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                return None; // unbalanced braces: refuse to splice blindly
+                // Unbalanced braces: refuse to splice blindly.
+                return closing_brace(after_eq).map(|end| (start, brace_start + end));
             }
         }
         from = start + KEY.len();
@@ -1635,16 +1632,18 @@ fn write_active_mod_uids(contents: &str, uids: &[String]) -> String {
     let block = build_active_mods_block(uids);
     match find_active_mods_block(contents) {
         Some((start, end)) => format!("{}{}{}", &contents[..start], block, &contents[end + 1..]),
-        None => {
-            let mut new_contents = contents.to_string();
-            if !new_contents.is_empty() && !new_contents.ends_with('\n') {
-                new_contents.push('\n');
-            }
-            new_contents.push_str(&block);
-            new_contents.push('\n');
-            new_contents
-        }
+        None => append_block(contents, &format!("{block}\n")),
     }
+}
+
+/// `contents` followed by `block`, which starts on a line of its own.
+fn append_block(contents: &str, block: &str) -> String {
+    let mut updated = contents.to_string();
+    if !updated.is_empty() && !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    updated.push_str(block);
+    updated
 }
 
 fn build_active_mods_block(uids: &[String]) -> String {
@@ -1703,16 +1702,7 @@ async fn allow_second_game_instance_at(path: PathBuf) -> Result<(), String> {
             ))
         }
     };
-    let target = path.clone();
-    tokio::task::spawn_blocking(move || {
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        crate::infra::settings_file::write_atomically(&target, updated.as_bytes())
-    })
-    .await
-    .map_err(|e| format!("the game.prefs writer stopped: {e}"))?
-    .map_err(|e| format!("could not write {}: {e}", path.display()))
+    write_game_prefs(&path, updated).await
 }
 
 /// `contents` with `debug.enable_debug_facilities = true`, or `None` when it
@@ -1722,12 +1712,10 @@ async fn allow_second_game_instance_at(path: PathBuf) -> Result<(), String> {
 /// would win in Lua and drop whatever else the first one held.
 fn with_debug_facilities(contents: &str) -> Option<String> {
     let Some((open, close)) = find_top_level_table(contents, "debug") else {
-        let mut updated = contents.to_string();
-        if !updated.is_empty() && !updated.ends_with('\n') {
-            updated.push('\n');
-        }
-        updated.push_str("debug = {\n    enable_debug_facilities = true\n}\n");
-        return Some(updated);
+        return Some(append_block(
+            contents,
+            "debug = {\n    enable_debug_facilities = true\n}\n",
+        ));
     };
     let table = &contents[open + 1..close];
     if let Some(at) = table.find(DEBUG_FACILITIES_KEY) {
@@ -1757,43 +1745,47 @@ fn with_debug_facilities(contents: &str) -> Option<String> {
     ))
 }
 
-/// Byte offsets of the braces of the top-level table `key = { … }`.
+/// What follows `key =` on each line of `contents` that starts with it.
 ///
 /// Top-level means at the start of a line: FA writes the root keys of
-/// `game.prefs` at column 0 and everything inside them indented, and the name
-/// `debug` is common inside them (`Options.Log.Debug`, lobby options ending in
-/// `Debug`). Unbalanced braces answer `None`, like
-/// [`find_active_mods_block`], and the caller then appends a table of its own.
-fn find_top_level_table(contents: &str, key: &str) -> Option<(usize, usize)> {
-    let line_starts = std::iter::once(0).chain(contents.match_indices('\n').map(|(at, _)| at + 1));
-    for start in line_starts {
-        let Some(after_key) = contents[start..].strip_prefix(key) else {
-            continue;
-        };
-        let Some(after_eq) = after_key.trim_start().strip_prefix('=') else {
-            continue;
-        };
-        let after_eq = after_eq.trim_start();
-        if !after_eq.starts_with('{') {
-            continue;
-        }
-        let open = contents.len() - after_eq.len();
-        let mut depth = 0i32;
-        for (i, c) in contents[open..].char_indices() {
-            match c {
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return Some((open, open + i));
-                    }
+/// `game.prefs` at column 0 and everything inside them indented, and names like
+/// `debug` are common inside them (`Options.Log.Debug`, lobby options ending in
+/// `Debug`).
+fn top_level_values<'a>(contents: &'a str, key: &'a str) -> impl Iterator<Item = &'a str> {
+    std::iter::once(0)
+        .chain(contents.match_indices('\n').map(|(at, _)| at + 1))
+        .filter_map(move |start| {
+            let after_key = contents[start..].strip_prefix(key)?;
+            Some(after_key.trim_start().strip_prefix('=')?.trim_start())
+        })
+}
+
+/// Byte offset of the `}` closing the `{` at the start of `table`, or `None`
+/// when braces do not balance.
+fn closing_brace(table: &str) -> Option<usize> {
+    let mut depth = 0i32;
+    for (i, c) in table.char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
                 }
-                _ => {}
             }
+            _ => {}
         }
-        return None;
     }
     None
+}
+
+/// Byte offsets of the braces of the top-level table `key = { … }` (see
+/// [`top_level_values`]). Unbalanced braces answer `None`, like
+/// [`find_active_mods_block`], and the caller then appends a table of its own.
+fn find_top_level_table(contents: &str, key: &str) -> Option<(usize, usize)> {
+    let table = top_level_values(contents, key).find(|value| value.starts_with('{'))?;
+    let open = contents.len() - table.len();
+    closing_brace(table).map(|end| (open, open + end))
 }
 
 /// What a vault listing has to bring back with each mod.
