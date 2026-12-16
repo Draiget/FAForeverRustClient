@@ -1,0 +1,1 @@
+- No visible changes: the JSON library is updated to a release with two security fixes.

@@ -364,6 +364,22 @@ pub(super) async fn handle_update<'a>(
                 None,
             );
         }
+        LobbyUpdate::MachineProofHelperMissing { reason } => {
+            // The reason names the OS error and the path; it stays in the
+            // log. The notice says what the player can do about it.
+            tracing::warn!(%reason, "lobby stopped: machine proof helper missing");
+            notifications::add_required_text(
+                out,
+                NotificationKind::Error,
+                notifications::Text::new("notifications.msg.machineProofMissing"),
+                "Can't connect to FAF",
+                "The client could not find faf-uid, which FAF needs to verify this computer. Reinstall the client, then connect again from the status bar.",
+                None,
+            );
+            // Retrying would only raise this again every minute. Connecting
+            // from the status bar arms the watchdog again.
+            ctx.lifecycle.stop_lobby();
+        }
         LobbyUpdate::GameRelay { command, args } => {
             on_game_relay(command, args, launch, background).await
         }

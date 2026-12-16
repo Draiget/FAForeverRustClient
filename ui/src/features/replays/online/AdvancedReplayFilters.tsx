@@ -6,6 +6,7 @@ import { factionOptions } from "../../../shared/factions";
 import { kilometres } from "../../../shared/mapPresentation";
 import type { MessageKey } from "../../../i18n";
 import { useTranslation } from "../../../i18n/useTranslation";
+import { ReplaySlotField } from "../SlotPositionsInfo";
 
 /** The host dialog's game types, in its order. */
 const GAME_TYPES: { id: string; label: MessageKey }[] = [
@@ -199,6 +200,12 @@ export function AdvancedReplayFilters({ form, set, setRange, tagOptions, selecte
       </div>
 
       <div className="vault-search-fields">
+        {/* The slot of the player named in the search bar (#791):
+            "Seraphim-Noob in slot 8" is one question, matched on the same
+            player row (`ReplayQuery::player_slot`). In here because it only
+            narrows a name, and it counts on the "More filters" button. */}
+        <ReplaySlotField value={form.playerSlot ?? null} onChange={(slot) => set("playerSlot", slot)} />
+
         {/* The lobby title: what tells apart the many games two players have
             played against each other ("... Cup Final", "Round 3"). Back in
             here to keep the always-visible search short; a title typed here
@@ -296,49 +303,7 @@ export function AdvancedReplayFilters({ form, set, setRange, tagOptions, selecte
       {hasLocalFilter(form) && (
         <p className="muted vault-search-note">{t("replays.filters.localFilterNote")}</p>
       )}
-
-      {/* The one piece of behaviour that is invisible but load-bearing:
-          both reference clients cap an otherwise unbounded filtered search
-          to the recent past so the API doesn't time out. Saying so beats
-          having the user wonder where their 2019 replays went. */}
-      {!form.after && hasNarrowingFilter(form) && (
-        <p className="muted vault-search-note">
-          {t(form.player
-            ? "replays.filters.dateFloorWithPlayer"
-            : "replays.filters.dateFloor")}
-        </p>
-      )}
     </div>
-  );
-}
-
-/** Mirrors `ReplayQuery::has_narrowing_filter` in faf-domain. */
-function hasNarrowingFilter(q: ReplayQuery): boolean {
-  return (
-    !!q.player ||
-    !!q.map ||
-    !!q.mapAuthor ||
-    !!q.title ||
-    !!q.replayId ||
-    !!q.host ||
-    q.featuredMods.length > 0 ||
-    q.leaderboards.length > 0 ||
-    q.factions.length > 0 ||
-    q.victoryConditions.length > 0 ||
-    q.minRating !== null ||
-    q.maxRating !== null ||
-    q.minReviewScore !== null ||
-    q.maxReviewScore !== null ||
-    q.minDurationMinutes !== null ||
-    q.maxDurationMinutes !== null ||
-    q.mapMinPlayers !== null ||
-    q.mapMaxPlayers !== null ||
-    q.minPlayers !== null ||
-    q.maxPlayers !== null ||
-    q.mapMinSizeKm !== null ||
-    q.mapMaxSizeKm !== null ||
-    q.rankedMapOnly ||
-    q.onlyRanked
   );
 }
 

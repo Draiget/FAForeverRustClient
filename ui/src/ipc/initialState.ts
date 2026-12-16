@@ -146,6 +146,7 @@ export const INITIAL_STATE: AppState = {
     "vaultQuery": {
       "player": "",
       "exactPlayer": true,
+      "playerSlot": null,
       "map": "",
       "mapAuthor": "",
       "title": "",
@@ -949,9 +950,11 @@ export const INITIAL_STATE: AppState = {
       "mapGeneratorInstances": 0,
       "steamPresence": false,
       "borderlessWindow": false,
+      "allowMultipleInstances": false,
       "companions": [],
       "autoUpdateMapAndMods": false,
-      "forceAffinity": true
+      "forceAffinity": true,
+      "fafDebugger": false
     },
     "discord": {
       "enabled": true,

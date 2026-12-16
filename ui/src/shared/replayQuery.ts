@@ -13,12 +13,11 @@ export const EMPTY_REPLAY_QUERY: ReplayQuery = INITIAL_STATE.replays.vaultQuery;
 /**
  * The bound that means "no bound", predating FAF itself.
  *
- * The backend applies its own date floor to any narrowing search that carries no
- * `after` (`ReplayQuery::fallback_months`: three months, six with a player
- * filter). That exists to keep an unbounded query off the API's slow path, and
- * it is right by default. But a user who explicitly asks for all of history has
- * to be able to get it, and an `after` earlier than any replay is how that is
- * expressed without weakening the default.
+ * What unticking "Recent only" writes. It dates from when the backend floored a
+ * narrowing search without `after` to the last few months, so "all of history"
+ * had to be a date older than any replay. The backend adds no floor any more and
+ * an empty `after` searches all of history too; this value stays because saved
+ * searches carry it.
  */
 export const ALL_TIME_AFTER = "2010-01-01";
 
@@ -27,11 +26,25 @@ export const ALL_TIME_AFTER = "2010-01-01";
  *
  * Three states hide in one string field: a date the user (or a preset) chose,
  * [`ALL_TIME_AFTER`] meaning "explicitly all of history", and empty meaning "no
- * bound in the query", which the backend may then floor invisibly, or not at
- * all when nothing else narrows the search. Only the first is "Recent only".
+ * bound in the query", which searches all of history as well. Only the first
+ * is "Recent only".
  */
 export function isRecentBound(after: string): boolean {
   return after !== "" && after !== ALL_TIME_AFTER;
+}
+
+/** The most slots a FAF lobby has. */
+export const MAX_SLOT = 16;
+
+/**
+ * A typed slot number, or `null` for "any slot": blank, not a whole number,
+ * or outside 1 to [`MAX_SLOT`]. Issue 791.
+ */
+export function parseSlot(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const slot = Number.parseInt(trimmed, 10);
+  return slot >= 1 && slot <= MAX_SLOT ? slot : null;
 }
 
 /** A date `n` days ago as `YYYY-MM-DD`, the form the search inputs use. */
@@ -42,12 +55,13 @@ export function isoDaysAgo(days: number): string {
 /**
  * Personal, newest-first landing query; falls back to the public feed pre-auth.
  *
- * The date bound is explicit on purpose. A player filter counts as narrowing,
- * so the backend would otherwise apply its own six-month floor
- * (`ReplayQuery::fallback_months`) and silently hide everything older, which
- * looked like the vault having only five pages. One year, matching the
- * "Recent only" toggle that now controls it: the bound is visible in the form,
- * the toggle turns it off, and an invisible floor is worse than a stated one.
+ * The date bound is explicit on purpose. The backend used to apply its own
+ * six-month floor to a player search and silently hide everything older, which
+ * looked like the vault having only five pages; it applies none now, so this
+ * bound is what keeps the landing page to the recent past. One year, matching
+ * the "Recent only"
+ * toggle that controls it: the bound is visible in the form, and the toggle
+ * turns it off.
  */
 export function personalReplayQuery(player: string, after: string): ReplayQuery {
   return player
@@ -73,6 +87,8 @@ export function advancedReplayFilterCount(query: ReplayQuery): number {
     // is looking at. Nor are duration, players in the game, map size and
     // review score, which moved up beside the rating into the search panel's
     // always-visible row of sliders.
+    // The player's slot sits under More filters (#791).
+    query.playerSlot != null,
     query.title.trim() !== "",
     query.host !== "",
     query.mapAuthor !== "",

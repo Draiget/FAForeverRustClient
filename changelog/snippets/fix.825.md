@@ -1,0 +1,1 @@
+- The client no longer stays on "connecting" forever when faf-uid is missing; it says so and stops retrying.

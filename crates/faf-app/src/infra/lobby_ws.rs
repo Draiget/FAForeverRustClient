@@ -559,7 +559,7 @@ async fn run_session(
     // keepalive for that entire window. The server dropped us, and the client
     // only read the rejection once the helper returned: hence a "command
     // rejected" error timestamped seconds after the command it blamed.
-    let (proof_tx, mut proof_rx) = mpsc::channel::<Result<String, String>>(1);
+    let (proof_tx, mut proof_rx) = mpsc::channel::<Result<String, ProofError>>(1);
     // The session id the pending proof was computed for, sent back in `auth`.
     let mut session_id = String::new();
     // Gates client→server frames. The broker only tolerates the handshake
@@ -670,9 +670,21 @@ async fn run_session(
                 let Some(proof) = proof else { break 'connection };
                 let unique_id = match proof {
                     Ok(uid) => uid,
-                    Err(e) => {
-                        // Can't authenticate: end the stream (service emits
-                        // Disconnected). Surfaced for the dev console.
+                    Err(ProofError::Missing(e)) => {
+                        // No attempt can pass without the helper, and each
+                        // retry used to leave the status on "connecting"
+                        // with nothing to say why. Say it once and stop.
+                        tracing::error!(error = %e, "machine proof helper missing");
+                        let _ = tx
+                            .send(LobbyUpdate::MachineProofHelperMissing { reason: e })
+                            .await;
+                        ending = SessionEnd::Hopeless;
+                        break 'connection;
+                    }
+                    Err(ProofError::Failed(e)) => {
+                        // Can't authenticate this time: end the session and
+                        // let the reconnect loop try again. Surfaced for the
+                        // dev console.
                         tracing::error!(error = %e, "machine proof generation failed");
                         break 'connection;
                     }
@@ -808,48 +820,62 @@ fn decode_lobby_messages(message: Message) -> Option<Vec<Value>> {
     Some(split_messages(&text))
 }
 
+/// Why no machine proof came back.
+#[derive(Debug)]
+enum ProofError {
+    /// The helper is not where the client looked. Retrying cannot help until
+    /// it is installed again.
+    Missing(String),
+    /// The helper ran, or could not be started for another reason, and gave
+    /// no proof. A later attempt may still pass.
+    Failed(String),
+}
+
 /// Run `faf-uid <session>` and return its stdout: the `unique_id` blob. Errors
 /// if the binary is missing, exits non-zero, or hands back something that is
 /// not a proof.
-async fn generate_unique_id(uid_path: &str, session: &str) -> Result<String, String> {
+async fn generate_unique_id(uid_path: &str, session: &str) -> Result<String, ProofError> {
     let mut command = tokio::process::Command::new(uid_path);
     command.arg(session);
     // Runs on every launch. Without this it flashes a console window up in the
     // player's face each time.
     crate::infra::hide_console(&mut command);
-    let output = command
-        .output()
-        .await
-        .map_err(|e| format!("could not start machine proof helper: {e}"))?;
+    let output = command.output().await.map_err(|e| {
+        let message = format!("could not start machine proof helper: {e}");
+        match e.kind() {
+            std::io::ErrorKind::NotFound => ProofError::Missing(message),
+            _ => ProofError::Failed(message),
+        }
+    })?;
 
     // The helper's own message, which used to be discarded. When it fails it is
     // the only thing that says why.
     let complaint = String::from_utf8_lossy(&output.stderr).trim().to_string();
     if !output.status.success() {
-        return Err(match complaint.is_empty() {
+        return Err(ProofError::Failed(match complaint.is_empty() {
             true => format!("machine proof helper exited with {}", output.status),
             false => format!(
                 "machine proof helper exited with {}: {complaint}",
                 output.status
             ),
-        });
+        }));
     }
 
     let uid = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if uid.is_empty() {
-        return Err(match complaint.is_empty() {
+        return Err(ProofError::Failed(match complaint.is_empty() {
             true => "machine proof helper produced no output".into(),
             false => format!("machine proof helper produced no output: {complaint}"),
-        });
+        }));
     }
     if !looks_like_machine_proof(&uid) {
         // Sending it anyway is how this surfaced in the field: the lobby server
         // cannot decode it, answers a bare `{"command": "invalid"}` and drops
         // the connection, which names neither the helper nor the reason.
-        return Err(format!(
+        return Err(ProofError::Failed(format!(
             "machine proof helper produced something that is not a proof: {}",
             preview(&uid)
-        ));
+        )));
     }
     Ok(uid)
 }
@@ -1135,6 +1161,18 @@ mod tests {
                 "{output:?} must not be sent as a credential"
             );
         }
+    }
+
+    /// A helper that is not there stops the reconnect loop; any other failure
+    /// is worth another attempt.
+    #[tokio::test]
+    async fn a_missing_helper_is_told_apart_from_a_failing_one() {
+        let missing = std::env::temp_dir().join("no-such-faf-uid-helper.exe");
+        let result = generate_unique_id(&missing.to_string_lossy(), "1").await;
+        assert!(
+            matches!(&result, Err(ProofError::Missing(reason)) if reason.contains("could not start")),
+            "{result:?}"
+        );
     }
 
     #[test]

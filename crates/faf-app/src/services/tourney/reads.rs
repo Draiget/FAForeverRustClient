@@ -3,7 +3,7 @@
 //! search and the series. Each replaceable read runs under its own generation,
 //! so only the newest answer lands.
 
-use faf_domain::state::{CopySourceMaps, TourneyEvent};
+use faf_domain::state::{CopySourceMaps, TourneyEvent, TourneyLoadStatus};
 
 use crate::runtime::{EventSink, ServiceCtx};
 
@@ -21,6 +21,20 @@ pub(super) async fn load(ctx: &ServiceCtx, out: &EventSink) {
             // the state every consumer shares.
             sort_events(&mut events, crate::services::now_seconds());
             out.emit(TourneyEvent::Loaded { events });
+            // With nothing selected, or a selection that has left the list,
+            // the reducer opens the first event. That selection needs its
+            // detail like a clicked one, or the first row is drawn as open
+            // beside a pane asking the reader to pick a tournament.
+            let unopened = out.with_state(|state| {
+                let tourney = &state.tourney;
+                tourney.selected_id.clone().filter(|_| {
+                    tourney.open_event().is_none()
+                        && matches!(tourney.detail_status, TourneyLoadStatus::Idle)
+                })
+            });
+            if let Some(tournament_id) = unopened {
+                load_detail(&tournament_id, ctx, out).await;
+            }
         }
         Err(error) => out.emit(TourneyEvent::LoadFailed {
             reason: error.to_string(),

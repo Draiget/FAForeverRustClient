@@ -279,29 +279,51 @@ async fn loading_announces_itself_then_lands_a_sorted_list() {
             base: String::new()
         }
     );
-    match next_event(&mut events).await {
+    let listed = match next_event(&mut events).await {
         TourneyEvent::Loaded { events } => {
             // Sorting is the service's job, not the view's, so every consumer of
             // the state sees the same order: what a player can still enter comes
             // first.
             assert_eq!(events.first().unwrap().status, TourneyStatus::Signup);
+            events
         }
         other => panic!("expected Loaded, got {other:?}"),
-    }
+    };
     settle(&app).await;
     assert_eq!(app.snapshot().tourney.status, TourneyLoadStatus::Ready);
 
     // A list row carries no viewer block, so it must claim no organiser rights:
-    // otherwise every row on screen would draw organiser controls.
-    let row = app
-        .snapshot()
-        .tourney
-        .events
-        .first()
-        .cloned()
-        .expect("a row");
+    // otherwise every row on screen would draw organiser controls. Read from
+    // the list as it landed: the row of the event the list opens is replaced
+    // by that event's detail once it loads, viewer block and all.
+    let row = listed.first().cloned().expect("a row");
     assert!(!row.viewer.organiser);
     assert!(!row.viewer.logged_in);
+}
+
+#[tokio::test]
+async fn the_event_the_list_opens_by_itself_loads_its_detail() {
+    // Nothing is selected on the first load, so the list opens its first
+    // event. The pane has to show that event too, rather than ask for a pick
+    // beside a row drawn as open.
+    let app = app().await;
+    app.dispatch(TourneyRead::Load.into()).await.unwrap();
+    for _ in 0..200 {
+        if app.with_state(|state| state.tourney.open_event().is_some()) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    settle(&app).await;
+
+    let tourney = app.snapshot().tourney;
+    let first = tourney.events.first().expect("a row").id.clone();
+    assert_eq!(tourney.selected_id.as_deref(), Some(first.as_str()));
+    assert_eq!(
+        tourney.open_event().map(|event| event.id.as_str()),
+        Some(first.as_str()),
+        "the opened event's detail landed"
+    );
 }
 
 #[tokio::test]

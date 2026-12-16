@@ -5,8 +5,21 @@ import {
   EMPTY_REPLAY_QUERY,
   isRecentBound,
   isoDaysAgo,
+  parseSlot,
   personalReplayQuery,
 } from "./replayQuery";
+
+describe("parseSlot (#791)", () => {
+  it("reads a lobby slot and treats anything else as any slot", () => {
+    expect(parseSlot("8")).toBe(8);
+    expect(parseSlot(" 16 ")).toBe(16);
+    expect(parseSlot("")).toBeNull();
+    expect(parseSlot("0")).toBeNull();
+    expect(parseSlot("17")).toBeNull();
+    expect(parseSlot("2.5")).toBeNull();
+    expect(parseSlot("-3")).toBeNull();
+  });
+});
 
 describe("advancedReplayFilterCount", () => {
   it("counts logical hidden filters without double-counting ranges", () => {
@@ -33,6 +46,11 @@ describe("advancedReplayFilterCount", () => {
       after: "2026-01-01",
       before: "2026-08-11",
     })).toBe(0);
+  });
+
+  it("counts the player's slot, which sits under More filters (#791)", () => {
+    expect(advancedReplayFilterCount({ ...EMPTY_REPLAY_QUERY, playerSlot: 8 })).toBe(1);
+    expect(advancedReplayFilterCount({ ...EMPTY_REPLAY_QUERY, playerSlot: null })).toBe(0);
   });
 
   it("counts the lobby title, which sits under More filters", () => {
@@ -80,16 +98,14 @@ describe("personalReplayQuery", () => {
 });
 
 describe("the date floor toggle", () => {
-  it("gives the landing query a visible bound instead of the backend's hidden one", () => {
+  it("gives the landing query a visible bound", () => {
     const query = personalReplayQuery("TestPlayer", isoDaysAgo(365));
-    // Non-empty `after` is what suppresses `ReplayQuery::fallback_months`, so
-    // the six-month floor no longer applies behind the user's back.
+    // The landing page is the recent past, and says so in the date field.
     expect(query.after).not.toBe("");
   });
 
-  it("expresses all-time as a bound older than any replay, not as no bound", () => {
-    // An empty `after` would hand the decision back to the backend floor, which
-    // is the opposite of what turning the toggle off means.
+  it("expresses all-time as a bound older than any replay", () => {
+    // Saved searches carry this value, so it has to keep meaning all of history.
     expect(ALL_TIME_AFTER).not.toBe("");
     expect(Number(ALL_TIME_AFTER.slice(0, 4))).toBeLessThan(2011);
   });

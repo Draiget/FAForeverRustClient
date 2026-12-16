@@ -94,6 +94,13 @@ struct Running {
     launch: LaunchId,
 }
 
+/// A Forged Alliance running beside the slots; see [`GameProcess::beside`].
+struct Beside {
+    /// The install it was started from, as a launch of that kind.
+    slot: Slot,
+    running: Running,
+}
+
 /// A path in a form two spellings of the same file agree on.
 ///
 /// A live game and a replay are two different executables in a normal FAF
@@ -144,6 +151,20 @@ pub struct GameProcess {
     config: Mutex<GameConfig>,
     game_child: Arc<Mutex<Option<Running>>>,
     replay_child: Arc<Mutex<Option<Running>>>,
+    /// Copies of Forged Alliance started beside the two slots while the
+    /// player allows several at once ([`Self::multiple_instances`]): a game
+    /// from "Play offline" or a tutorial, and a replay a newer replay took
+    /// the replay slot from.
+    ///
+    /// Kept rather than forgotten, so their companion programs are let go of
+    /// when they end and [`ProcessPort::game_running`] still counts them for
+    /// whatever must not happen under a running game (a client update, the
+    /// generated-map clean-up). Nothing waits for them, and nothing reports
+    /// their exit: a slot's exit is what ends a live game or a replay status,
+    /// and these are neither.
+    beside: Arc<Mutex<Vec<Beside>>>,
+    /// Settings, Game, "Allow multiple instances". Read at each launch.
+    multiple_instances: AtomicBool,
     /// Woken when the *game* exits; see [`GameProcess::watch_for_exit`].
     ///
     /// Only the game slot notifies. This is what releases the launch, tells
@@ -173,6 +194,8 @@ pub struct GameProcess {
     steam_presence: AtomicBool,
     /// Make the game's window borderless; see `infra::borderless`.
     borderless_window: AtomicBool,
+    /// Start the game through FAF's debugger; see `infra::fa_debugger`.
+    faf_debugger: AtomicBool,
     /// The player's own programs started alongside each launch; see
     /// `infra::companions`. Shared with the exit watchers, which close the
     /// ones that asked to go with the game.
@@ -193,6 +216,8 @@ impl GameProcess {
             config: Mutex::new(config),
             game_child: Arc::new(Mutex::new(None)),
             replay_child: Arc::new(Mutex::new(None)),
+            beside: Arc::new(Mutex::new(Vec::new())),
+            multiple_instances: AtomicBool::new(false),
             exited: Arc::new(Notify::new()),
             replay_exited: Arc::new(Notify::new()),
             #[cfg(not(target_os = "android"))]
@@ -201,6 +226,7 @@ impl GameProcess {
             replay_relay: None,
             steam_presence: AtomicBool::new(false),
             borderless_window: AtomicBool::new(false),
+            faf_debugger: AtomicBool::new(false),
             companions: Arc::new(Companions::system()),
             next_launch: AtomicU64::new(1),
             pending_replacement: Mutex::new(None),
@@ -311,16 +337,22 @@ impl GameProcess {
         tracing::warn!("the previous Forged Alliance process has not exited; launching anyway");
     }
 
+    /// `beside` starts the process as an extra copy, kept in
+    /// [`Self::beside`] rather than in its slot: only ever asked for while
+    /// the player allows several copies, and only for launches nothing waits
+    /// on (see [`ProcessPort::launch_offline`]).
     fn spawn(
         &self,
         slot: Slot,
         game_path: &str,
         args: &[String],
         what: &str,
+        beside: bool,
     ) -> Result<(), String> {
         let _launch = self.launching.lock_or_recover();
+        let multiple = self.multiple_instances.load(Ordering::Relaxed);
         let mut current = self.slot(slot).lock_or_recover();
-        if slot == Slot::Game {
+        if slot == Slot::Game && !beside {
             if let Some(running) = current.as_mut() {
                 match running.child.try_wait() {
                     Ok(Some(_)) => {}
@@ -354,7 +386,11 @@ impl GameProcess {
         // (Settings, Paths, replay install) makes both run side by side, with
         // the `game.prefs` flag [`allow_second_instance`] sets before every
         // launch: without it FA refuses a second copy of itself on its own.
-        if self.other_slot_holds(slot, &exe) {
+        //
+        // Unless the player asked for exactly that, in Settings, Game: with
+        // several copies allowed, one install runs as many as are started,
+        // which is how FA's own developers test (`LaunchFAInstances.ps1`).
+        if !multiple && self.other_slot_holds(slot, &exe) {
             return Err(match slot {
                 Slot::Game => "a replay is already running from this install, and two copies of one install cannot run at once: close the replay window, or point Settings → Paths at a separate replay install".to_string(),
                 Slot::Replay => "the game is already running from this install, and two copies of one install cannot run at once: set a separate replay install in Settings → Paths to watch a replay while playing".to_string(),
@@ -377,6 +413,28 @@ impl GameProcess {
 
         let config = self.config.lock_or_recover();
         let wrapper = split_command(&config.launch_wrapper);
+        // FAF's debugger, which starts the game and reports on it in the
+        // game's log. Windows only, where the program runs. Switched on but
+        // not downloaded, the game starts directly, as in the Java client:
+        // a launch is never refused over a diagnostic aid.
+        let debugger = if cfg!(windows) && self.faf_debugger.load(Ordering::Relaxed) {
+            let installed = crate::infra::fa_debugger::installed();
+            if installed.is_none() {
+                tracing::warn!(
+                    "the FAF debugger is switched on but not downloaded; starting the game directly"
+                );
+            }
+            installed
+        } else {
+            None
+        };
+        // The debugger only finds the log when `/log` comes last; see
+        // `infra::fa_debugger`.
+        let args = if debugger.is_some() {
+            log_last(args)
+        } else {
+            args.to_vec()
+        };
         // Wrapped the way `game_argument_path` decides it: under a launch
         // command or the Linux runtime the game is a Windows program.
         let wrapped = !wrapper.is_empty() || crate::infra::linux_runtime::active().is_some();
@@ -391,6 +449,7 @@ impl GameProcess {
             // Whether, not what: the launch command is a program of the
             // player's own, and the log is shared with bug reports.
             through_launch_command = !wrapper.is_empty(),
+            through_debugger = debugger.is_some(),
             "launching Forged Alliance"
         );
 
@@ -415,23 +474,44 @@ impl GameProcess {
         // the wrapper's first argument, which is what `wine <exe> <args>` is.
         // Everything after it keeps its order, so the arguments FA receives are
         // the same either way.
+        //
+        // The debugger takes the executable's place the same way, inside a
+        // launch command when there is one: that command runs the debugger,
+        // the debugger runs the game. The other way round it would be
+        // debugging the launch command, not the game.
         let mut command = match (&runtime, wrapper.split_first()) {
             (Some(planned), _) => Command::from(planned.std_command()),
             (None, Some((program, rest))) => {
                 let mut command = Command::new(program);
-                command.args(rest).arg(&exe);
+                command.args(rest);
+                if let Some(debugger) = &debugger {
+                    command.arg(debugger);
+                }
+                command.arg(&exe);
                 command
                     .args(&config.additional_arguments)
                     .args(&prefs)
-                    .args(args);
+                    .args(&args);
                 command
             }
             (None, None) => {
-                let mut command = Command::new(&exe);
+                let mut command = match &debugger {
+                    Some(debugger) => {
+                        let mut command = Command::new(debugger);
+                        command.arg(&exe);
+                        // A console program, which a GUI process like this
+                        // one would otherwise give a black window of its own
+                        // beside the game. What it has to say goes into the
+                        // game's log.
+                        crate::infra::console_window(&mut command, false);
+                        command
+                    }
+                    None => Command::new(&exe),
+                };
                 command
                     .args(&config.additional_arguments)
                     .args(&prefs)
-                    .args(args);
+                    .args(&args);
                 command
             }
         };
@@ -446,7 +526,10 @@ impl GameProcess {
         }
         let launched = match &runtime {
             Some(planned) => Some(planned.program.display().to_string()),
-            None => wrapper.first().cloned(),
+            None => wrapper
+                .first()
+                .cloned()
+                .or_else(|| debugger.as_ref().map(|path| path.display().to_string())),
         };
         drop(config);
 
@@ -487,15 +570,33 @@ impl GameProcess {
             exe: install_key(&exe),
             launch,
         };
-        let replaced = current.replace(running).map(|mut prev| {
-            let _ = prev.child.start_kill();
-            prev.launch
-        });
-        drop(current);
-        if slot == Slot::Replay && replaced.is_some() {
+        let mut replaced = None;
+        let mut moved = false;
+        if beside {
+            drop(current);
+            self.keep_beside(slot, running);
+        } else {
+            let previous = current.replace(running);
+            drop(current);
+            match previous {
+                // With several copies allowed, the replay already open stays
+                // open: it moves aside, and the slot, with the replay status
+                // that follows it, belongs to the one just started.
+                Some(previous) if multiple && slot == Slot::Replay => {
+                    self.keep_beside(slot, previous);
+                    moved = true;
+                }
+                Some(mut previous) => {
+                    let _ = previous.child.start_kill();
+                    replaced = Some(previous.launch);
+                }
+                None => {}
+            }
+            self.watch_for_exit(slot, launch);
+        }
+        if slot == Slot::Replay && (replaced.is_some() || moved) {
             self.replay_exited.notify_waiters();
         }
-        self.watch_for_exit(slot, launch);
 
         // The game slot only: a live game or a tutorial is Forged Alliance
         // being played, and a replay window is somebody watching one. Nothing
@@ -508,11 +609,12 @@ impl GameProcess {
         }
         // Both slots: a replay is watched in the same window a game is
         // played in, and the player who wants one borderless wants the other
-        // so too. Through a launch command the started process is that
-        // command, and the game a child of it.
+        // so too. Through a launch command or the debugger the started
+        // process is that program, and the game a child of it.
         if self.borderless_window.load(Ordering::Relaxed) {
             if let Some(game_pid) = game_pid {
-                let through = (runtime.is_none() && !wrapper.is_empty()).then_some(exe.as_path());
+                let through = (runtime.is_none() && (!wrapper.is_empty() || debugger.is_some()))
+                    .then_some(exe.as_path());
                 crate::infra::borderless::start(game_pid, through);
             }
         }
@@ -536,6 +638,75 @@ impl GameProcess {
         if let Some(superseded) = superseded {
             end_launch(self.companions.clone(), superseded);
         }
+    }
+
+    /// Keep `running` beside the slots until it exits, then let go of its
+    /// companion programs. Polled like the slots, for the same reason: the
+    /// handle stays in the shared list, where [`ProcessPort::game_running`]
+    /// can see it.
+    fn keep_beside(&self, slot: Slot, running: Running) {
+        let launch = running.launch;
+        self.beside.lock_or_recover().push(Beside { slot, running });
+        let beside = self.beside.clone();
+        let companions = self.companions.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                let ended = {
+                    let mut list = beside.lock_or_recover();
+                    let Some(index) = list.iter().position(|copy| copy.running.launch == launch)
+                    else {
+                        return;
+                    };
+                    match list[index].running.child.try_wait() {
+                        Ok(None) => false,
+                        // Ended, or a handle that can no longer say: either
+                        // way nothing will be heard from it again.
+                        Ok(Some(_)) | Err(_) => {
+                            list.swap_remove(index);
+                            true
+                        }
+                    }
+                };
+                if ended {
+                    end_launch(companions, launch);
+                    return;
+                }
+            }
+        });
+    }
+
+    /// Whether a copy of the game of this kind runs beside the slots.
+    fn runs_beside(&self, slot: Slot) -> bool {
+        self.beside
+            .lock_or_recover()
+            .iter()
+            .any(|copy| copy.slot == slot)
+    }
+
+    /// A single-player game on the live install, in the game slot or, with
+    /// `beside`, as an extra copy; and where it was told to write its log.
+    async fn offline(
+        &self,
+        featured_mod: String,
+        map: String,
+        beside: bool,
+    ) -> Result<Option<PathBuf>, String> {
+        require_init_name(&featured_mod)?;
+        let path = self.config.lock_or_recover().game_path.clone();
+        crate::infra::game_prefs_backup::backup_if_due();
+        let log_path = crate::infra::game_logs::next_path("offline", None)?;
+        allow_second_instance(&path).await;
+        self.spawn(
+            Slot::Game,
+            &path,
+            &offline_arguments(&featured_mod, &map, &self.game_argument_path(&log_path)),
+            "game",
+            beside,
+        )?;
+        // The path this side of any Wine translation: the client reads it, the
+        // game only writes it.
+        Ok(Some(log_path))
     }
 
     /// Poll the tracked child until it exits, then wake [`Self::wait_for_exit`]
@@ -615,12 +786,27 @@ impl ProcessPort for GameProcess {
         true
     }
 
+    /// A replay moved aside by a newer one counts: what waits on this gives
+    /// the player's own mods back to `game.prefs`, and a replay window still
+    /// open writes its own over them when it closes.
     fn replay_running(&self) -> bool {
-        self.replay_child.lock_or_recover().is_some()
+        self.replay_child.lock_or_recover().is_some() || self.runs_beside(Slot::Replay)
     }
 
     fn game_running(&self) -> bool {
-        self.game_child.lock_or_recover().is_some()
+        self.game_child.lock_or_recover().is_some() || self.runs_beside(Slot::Game)
+    }
+
+    fn game_slot_taken(&self) -> bool {
+        if self.multiple_instances.load(Ordering::Relaxed) {
+            self.game_child.lock_or_recover().is_some()
+        } else {
+            self.game_running()
+        }
+    }
+
+    fn multiple_instances(&self) -> bool {
+        self.multiple_instances.load(Ordering::Relaxed)
     }
 
     fn supports_game_attention(&self) -> bool {
@@ -701,6 +887,7 @@ impl ProcessPort for GameProcess {
                 savereplay.as_deref(),
             ),
             "game",
+            false,
         );
 
         // Held for the game's lifetime: dropping the recorder aborts its
@@ -711,38 +898,34 @@ impl ProcessPort for GameProcess {
         result
     }
 
+    /// "Play offline" and the tutorials. Nothing waits for these to end, so
+    /// with several copies allowed they start beside whatever runs and leave
+    /// the game slot to the launches that need it: a live game, a lesson.
     async fn launch_offline(&self, featured_mod: String, map: String) -> Result<(), String> {
-        self.launch_offline_logged(featured_mod, map)
-            .await
-            .map(|_| ())
+        let beside = self.multiple_instances.load(Ordering::Relaxed);
+        self.offline(featured_mod, map, beside).await.map(|_| ())
     }
 
+    /// A lesson, which reads its result from the log once its game exits:
+    /// always the game slot, whose exit [`ProcessPort::wait_for_exit`]
+    /// reports.
     async fn launch_offline_logged(
         &self,
         featured_mod: String,
         map: String,
     ) -> Result<Option<PathBuf>, String> {
-        require_init_name(&featured_mod)?;
-        let path = self.config.lock_or_recover().game_path.clone();
-        crate::infra::game_prefs_backup::backup_if_due();
-        let log_path = crate::infra::game_logs::next_path("offline", None)?;
-        allow_second_instance(&path).await;
-        self.spawn(
-            Slot::Game,
-            &path,
-            &offline_arguments(&featured_mod, &map, &self.game_argument_path(&log_path)),
-            "game",
-        )?;
-        // The path this side of any Wine translation: the client reads it, the
-        // game only writes it.
-        Ok(Some(log_path))
+        self.offline(featured_mod, map, false).await
     }
 
     async fn launch_replay(&self, args: Vec<String>) -> Result<(), String> {
-        self.end_previous(Slot::Replay).await;
+        // With several copies allowed, the replay already open stays open;
+        // `spawn` moves it aside.
+        if !self.multiple_instances.load(Ordering::Relaxed) {
+            self.end_previous(Slot::Replay).await;
+        }
         let path = self.config.lock_or_recover().replay_game_path.clone();
         allow_second_instance(&path).await;
-        self.spawn(Slot::Replay, &path, &args, "replay")
+        self.spawn(Slot::Replay, &path, &args, "replay", false)
     }
 
     /// End the *game*, not whatever Forged Alliance happens to be running.
@@ -803,6 +986,14 @@ impl ProcessPort for GameProcess {
 
     fn set_borderless_window(&self, enabled: bool) {
         self.borderless_window.store(enabled, Ordering::Relaxed);
+    }
+
+    fn set_faf_debugger(&self, enabled: bool) {
+        self.faf_debugger.store(enabled, Ordering::Relaxed);
+    }
+
+    fn set_multiple_instances(&self, enabled: bool) {
+        self.multiple_instances.store(enabled, Ordering::Relaxed);
     }
 
     fn set_companions(&self, companions: Vec<CompanionProgram>) {
@@ -1512,6 +1703,26 @@ fn build_arguments(
     args
 }
 
+/// `arguments` with `/log` and the path after it moved to the end, for a
+/// launch through FAF's debugger, which reads the log path as everything after
+/// `/log` up to the next switch (see `infra::fa_debugger`). The game reads
+/// its switches in any order, so nothing changes for it.
+fn log_last(arguments: &[String]) -> Vec<String> {
+    let mut rest = Vec::with_capacity(arguments.len());
+    let mut log = Vec::new();
+    let mut arguments = arguments.iter();
+    while let Some(argument) = arguments.next() {
+        if log.is_empty() && argument.eq_ignore_ascii_case("/log") {
+            log.push(argument.clone());
+            log.extend(arguments.next().cloned());
+        } else {
+            rest.push(argument.clone());
+        }
+    }
+    rest.extend(log);
+    rest
+}
+
 /// The command line for a single-player launch.
 ///
 /// Mirrors the Java client's `LaunchCommandBuilder` for `launchOfflineGame`:
@@ -1772,6 +1983,36 @@ mod tests {
 
     #[cfg(not(target_os = "android"))]
     #[test]
+    fn the_debugger_gets_the_log_last() {
+        let strings = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // A replay, which names its id after the log.
+        assert_eq!(
+            log_last(&strings(&[
+                "/replay",
+                "r.fafreplay",
+                "/log",
+                "C:\\a b\\replay.log",
+                "/replayid",
+                "7"
+            ])),
+            strings(&[
+                "/replay",
+                "r.fafreplay",
+                "/replayid",
+                "7",
+                "/log",
+                "C:\\a b\\replay.log"
+            ])
+        );
+        // A game already ends with it, and a launch without one is left alone.
+        let game = build_arguments(&params(), "C:\\logs\\game.log", None);
+        assert_eq!(log_last(&game), game);
+        let bare = strings(&["/init", "init_faf.lua"]);
+        assert_eq!(log_last(&bare), bare);
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[test]
     fn savereplay_precedes_gpgnet_when_a_recorder_is_listening() {
         // Ordering matches `fa/play.py`, and the flag is what makes FA emit a
         // replay for a networked game at all: without it a played game leaves
@@ -2004,7 +2245,7 @@ mod tests {
         // A valid executable ensures refusal happens before any second spawn.
         let executable = std::env::current_exe().unwrap();
         let error = process
-            .spawn(Slot::Game, executable.to_str().unwrap(), &[], "game")
+            .spawn(Slot::Game, executable.to_str().unwrap(), &[], "game", false)
             .unwrap_err();
         assert!(error.contains("already running"));
         let mut slot = process.game_child.lock().unwrap();
@@ -2012,6 +2253,65 @@ mod tests {
         assert_eq!(running.child.id(), original_pid);
         assert!(running.child.try_wait().unwrap().is_none());
         running.child.start_kill().unwrap();
+    }
+
+    #[tokio::test]
+    async fn several_copies_still_leave_one_live_game() {
+        // "Allow multiple instances" lets offline games and replays start
+        // beside the slots; a live game or a lesson needs the slot itself,
+        // and the server allows one live game per account.
+        let process = GameProcess::new(GameConfig::default());
+        process.set_multiple_instances(true);
+        let child = a_process_that_keeps_running();
+        *process.game_child.lock().unwrap() = Some(Running {
+            child,
+            exe: PathBuf::from("managed-game"),
+            launch: 0,
+        });
+
+        let executable = std::env::current_exe().unwrap();
+        let error = process
+            .spawn(Slot::Game, executable.to_str().unwrap(), &[], "game", false)
+            .unwrap_err();
+        assert!(error.contains("already running"));
+        assert!(process.game_slot_taken());
+        process
+            .game_child
+            .lock()
+            .unwrap()
+            .as_mut()
+            .unwrap()
+            .child
+            .start_kill()
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_copy_beside_the_slots_counts_as_running_but_not_as_the_game() {
+        let process = GameProcess::new(GameConfig::default());
+        process.set_multiple_instances(true);
+        process.keep_beside(
+            Slot::Game,
+            Running {
+                child: a_process_that_keeps_running(),
+                exe: PathBuf::from("managed-game"),
+                launch: 0,
+            },
+        );
+
+        // A client update or the generated-map clean-up still waits for it;
+        // a live game or a lesson does not.
+        assert!(process.game_running());
+        assert!(!process.game_slot_taken());
+        assert!(!process.replay_running());
+
+        // Turned off again, every copy counts as the game again.
+        process.set_multiple_instances(false);
+        assert!(process.game_slot_taken());
+
+        for copy in process.beside.lock().unwrap().iter_mut() {
+            copy.running.child.start_kill().unwrap();
+        }
     }
 
     #[test]

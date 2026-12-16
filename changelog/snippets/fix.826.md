@@ -1,0 +1,1 @@
+- The Tournaments tab loads the details of the tournament it selects automatically.

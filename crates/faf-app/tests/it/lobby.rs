@@ -425,6 +425,36 @@ async fn connection_rejection_keeps_the_authoritative_reason() {
 }
 
 #[tokio::test]
+async fn missing_machine_proof_helper_is_explained() {
+    let lobby = FakeLobby::default();
+    let ports = Ports {
+        lobby: Arc::new(lobby.clone()),
+        ..fake_ports()
+    };
+    let app = support::start(ports);
+    let mut events = app.subscribe();
+    app.dispatch(LobbyCommand::Connect.into()).await.unwrap();
+    wait_for_initial_games(&mut events).await;
+
+    assert!(lobby.push_update(LobbyUpdate::MachineProofHelperMissing {
+        reason: "could not start machine proof helper: program not found".into(),
+    }));
+    loop {
+        if let AppEvent::Notifications(NotificationEvent::Added { notification }) =
+            events.recv().await.unwrap()
+        {
+            if notification.title == "Can't connect to FAF" {
+                assert_eq!(notification.kind, NotificationKind::Error);
+                assert!(notification.body.contains("faf-uid"));
+                // The OS error stays in the log, not in the notice.
+                assert!(!notification.body.contains("program not found"));
+                break;
+            }
+        }
+    }
+}
+
+#[tokio::test]
 async fn cancellation_after_matchmaker_launch_stops_the_spawned_game() {
     let lobby = FakeLobby::default();
     let kills = Arc::new(AtomicUsize::new(0));

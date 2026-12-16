@@ -22,7 +22,8 @@ pub use faf_domain::protocol::lobby::ServerNoticeStyle;
 /// One thing the lobby connection tells us about. Game-list snapshots, join
 /// replies, and in-game relay traffic all travel the same socket, so they share
 /// one stream.
-#[derive(Debug, Clone, PartialEq, Eq)]
+// No `Eq`: a player's TrueSkill pair is `f64` (see `PlayerLobbyRating`).
+#[derive(Debug, Clone, PartialEq)]
 pub enum LobbyUpdate {
     /// The server finished the handshake and accepted this client.
     ///
@@ -111,6 +112,12 @@ pub enum LobbyUpdate {
     /// Authentication/protocol rejection with the server's authoritative
     /// reason. The transport closes immediately after sending this update.
     ConnectionRejected {
+        reason: String,
+    },
+    /// The `faf-uid` helper that proves this machine to the server is not
+    /// installed where the client looks. The transport has stopped for good:
+    /// no attempt can sign in until the helper is back.
+    MachineProofHelperMissing {
         reason: String,
     },
     /// The server accepted a join and issued the launch order.
