@@ -2611,6 +2611,11 @@ export const en = {
   "playerCard.clan.rosterTitle": "Clan members",
   "playerCard.clan.search": "Search",
   "playerCard.clan.searchPlaceholder": "Member name…",
+  "playerCard.clan.sortBy": "Sort by",
+  "playerCard.clan.sort.name": "Name",
+  "playerCard.clan.sort.newest": "Newest members",
+  "playerCard.clan.sort.oldest": "Longest in the clan",
+  "playerCard.clan.sort.registered": "Oldest accounts",
   "playerCard.clan.joined": "Joined {date}",
   "playerCard.clan.registered": "Registered {date}",
 

@@ -1780,6 +1780,13 @@ button.player-avatar-tile:disabled {
   font-size: 12px;
 }
 
+/* The roster's order beside its search (issue 839). */
+.player-clan-roster-tools {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
 .player-clan-members {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

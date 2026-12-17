@@ -2257,6 +2257,11 @@ export const de: Partial<Record<MessageKey, Message>> = {
   "playerCard.clan.rosterTitle": "Clanmitglieder",
   "playerCard.clan.search": "Suche",
   "playerCard.clan.searchPlaceholder": "Mitgliedsname…",
+  "playerCard.clan.sortBy": "Sortieren nach",
+  "playerCard.clan.sort.name": "Name",
+  "playerCard.clan.sort.newest": "Neueste Mitglieder",
+  "playerCard.clan.sort.oldest": "Am längsten im Clan",
+  "playerCard.clan.sort.registered": "Älteste Konten",
   "playerCard.clan.joined": "Beigetreten {date}",
   "playerCard.clan.registered": "Registriert {date}",
 
