@@ -3605,30 +3605,60 @@ export type Game = {
 	simMods: { [key in string]: string },
 };
 
-/**  Whether the client can start games in the game app, and if not, why. */
+/**  An installed app the player can choose as the engine app. */
+export type GameAppCandidate = {
+	packageName: string,
+	label: string,
+	versionName: string,
+	/**
+	 *  Whether it offers the launcher contract, through which it takes
+	 *  replays.
+	 */
+	contract: boolean,
+	/**
+	 *  One of the engine apps the client knows by name. Trusts nothing: it
+	 *  only sorts it first.
+	 */
+	known: boolean,
+};
+
+/**  What the client can start in the engine app, and if not everything, why. */
 export type GameAppState =
-/**  No app of the game app's package name is installed. */
+/**  The player has chosen no engine app. */
+"notChosen" |
+/**  The chosen app is no longer installed. */
 "missing" |
 /**
- *  An app of that package name is installed, but it is not signed by a
- *  certificate the client knows: it is never started.
+ *  The chosen app is now signed by another certificate than when it was
+ *  chosen: it is never started until the player chooses it again.
  */
-"unknownSigner" |
-/**  The game app, too old to take starts from the client. */
+"signerChanged" |
+/**
+ *  Offline games only: the app takes no replays from another app (no
+ *  launcher contract).
+ */
 "noContract" |
-/**  The game app, which does not accept this client's signature. */
+/**
+ *  Offline games only: the app has the launcher contract but does not
+ *  accept this client's signature.
+ */
 "refusesClient" |
-/**  The game app, ready to take the client's starts. */
+/**  Replays and offline games. */
 "ready";
 
 /**
- *  FAF's game app on this device, as the Android client finds it: the
- *  Android port of the game, which the player installs and the client starts
- *  for replays and offline games. The desktop has none.
+ *  The engine app on this device, as the Android client finds it: an
+ *  Android port of the game that the player downloads, installs and chooses
+ *  in Settings at their own risk, and that the client starts for replays and
+ *  offline games. The desktop has none.
  */
 export type GameAppStatus = {
 	state: GameAppState,
-	/**  The installed app's own version name; empty when none is installed. */
+	/**  The chosen app's package name; empty while none is chosen. */
+	packageName: string,
+	/**  The chosen app's name on the device; empty when it is not installed. */
+	label: string,
+	/**  The chosen app's own version name; empty when it is not installed. */
 	versionName: string,
 	/**
 	 *  Whether a game runs in it now, as far as it says; false when it says

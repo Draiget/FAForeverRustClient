@@ -9,7 +9,7 @@ import { native } from "../../ipc/native";
 import { Button } from "../../design-system/Button";
 import { useAppStore } from "../../store/store";
 import { useTranslation } from "../../i18n/useTranslation";
-import { gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
+import { GameAppSettings } from "./GameAppSettings";
 import { runsOnAndroid } from "../../shared/platform";
 
 /** Opens on the executable already set, so a fix is one click away from it. */
@@ -72,39 +72,8 @@ function PathRow({
   );
 }
 
-/**
- * Android's answer to the two paths above: the game there is FAF's game app,
- * which the player installs and which keeps its own files, so there is no
- * path to choose, only whether the client found it.
- */
-function GameAppRow() {
-  const { t } = useTranslation();
-  const status = useGameAppStatus();
-  const state = status?.state;
-  const tone = state === "ready" ? "ok" : state === undefined ? "unset" : "missing";
-  const label =
-    status === undefined
-      ? t("gameApp.checking")
-      : status === null
-        ? t("gameApp.unknown")
-        : t(gameAppStateKey(status.state));
-  return (
-    <div className="settings-path-row">
-      <div className="settings-path-info">
-        <span className="settings-path-label">{t("gameApp.title")}</span>
-        <span className="settings-path-value">
-          {status?.versionName
-            ? t("gameApp.version", { version: status.versionName })
-            : t("gameApp.installHint")}
-        </span>
-        <span className={`settings-path-status is-${tone}`}>{label}</span>
-      </div>
-    </div>
-  );
-}
-
 export function GamePathsSection() {
-  if (runsOnAndroid()) return <GameAppRow />;
+  if (runsOnAndroid()) return <GameAppSettings />;
   return <DesktopGamePaths />;
 }
 

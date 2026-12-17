@@ -1326,3 +1326,68 @@
   }
 
 }
+
+/* The engine app picker (GameAppSettings.tsx): the installed apps as one
+   column of rows, each a button, inside the confirm dialog's frame. */
+.engine-app-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 50vh;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  list-style: none;
+}
+
+.engine-app-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.engine-app-option:hover,
+.engine-app-option:focus-visible {
+  border-color: var(--color-accent);
+}
+
+.engine-app-name {
+  font-weight: 500;
+}
+
+.engine-app-package {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-subtle);
+  overflow-wrap: anywhere;
+}
+
+.engine-app-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Square, like every tag in the client. */
+.engine-app-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.engine-app-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}

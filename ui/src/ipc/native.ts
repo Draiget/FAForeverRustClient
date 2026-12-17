@@ -14,6 +14,7 @@ import {
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   ClientNotification,
+  GameAppCandidate,
   GameAppStatus,
   LogPreview,
   MapAnalysis,
@@ -30,6 +31,7 @@ import type {
 // definitions like the rest of `bindings.ts`, and handed on from here so
 // feature code keeps one import for the native boundary.
 export type {
+  GameAppCandidate,
   GameAppState,
   GameAppStatus,
   LogIssue,
@@ -302,12 +304,30 @@ export const native = {
   },
 
   /**
-   * FAF's game app on this device, the Android port of the game: whether it
-   * is installed, signed by its known publisher and open to this client.
-   * Null on the desktop, which has none.
+   * The engine app the player chose on this device, an Android port of the
+   * game: whether it is still installed, signed as it was when chosen, and
+   * whether it takes replays from this client. Null on the desktop.
    */
   gameAppStatus(): Promise<GameAppStatus | null> {
     return invoke<GameAppStatus | null>("game_app_status");
+  },
+
+  /** The installed apps the player can choose as the engine app. */
+  gameAppCandidates(): Promise<GameAppCandidate[]> {
+    return invoke<GameAppCandidate[]>("game_app_candidates");
+  },
+
+  /**
+   * Make `packageName` the engine app, as it is signed now. Only after the
+   * page has shown the player that they use it at their own risk.
+   */
+  chooseGameApp(packageName: string): Promise<GameAppStatus | null> {
+    return invoke<GameAppStatus | null>("choose_game_app", { packageName });
+  },
+
+  /** Choose no engine app any more. */
+  forgetGameApp(): Promise<GameAppStatus | null> {
+    return invoke<GameAppStatus | null>("forget_game_app");
   },
 
   /** Which engine the interface is being rendered by. */

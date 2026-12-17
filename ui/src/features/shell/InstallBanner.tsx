@@ -25,7 +25,7 @@ import { useAppStore } from "../../store/store";
 import { t } from "../../i18n";
 import { useTranslation } from "../../i18n/useTranslation";
 import { pickOriginalGameFolder, setOriginalGameDir } from "../../shared/originalGame";
-import { gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
+import { gameAppNeedsSetup, gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
 import { runsOnAndroid } from "../../shared/platform";
 
 const openSettings = () =>
@@ -59,15 +59,16 @@ export function InstallBanner() {
 }
 
 /**
- * Android's banner: the game there is FAF's game app, which the player
- * installs, and the client neither finds a folder for it nor downloads it.
- * Shown until the client can start games in it, with what stands in the way.
+ * Android's banner: the game there is an engine app, which the player
+ * installs and chooses in Settings, and the client neither finds a folder for
+ * it nor downloads it. Shown until there is a chosen app to start offline
+ * games in, with what stands in the way.
  */
 function GameAppBanner() {
   const { t } = useTranslation();
   const status = useGameAppStatus();
   const [dismissed, setDismissed] = useState(false);
-  if (dismissed || !status || status.state === "ready") return null;
+  if (dismissed || !status || !gameAppNeedsSetup(status.state)) return null;
   return (
     <div className="install-banner" role="status">
       <span className="install-banner-icon" aria-hidden="true">
@@ -78,6 +79,7 @@ function GameAppBanner() {
         <span className="muted">{t("gameApp.installHint")}</span>
       </div>
       <div className="install-banner-actions">
+        <Button onClick={() => void openSettings()}>{t("shell.install.settings")}</Button>
         <button
           type="button"
           className="install-banner-close"

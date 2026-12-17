@@ -12,7 +12,7 @@ import { Icon } from "../../design-system/Icon";
 import { StatusNotice } from "../../design-system/StatusNotice";
 import { ACCOUNT_LINKS, openExternalUrl } from "../../shared/externalLinks";
 import { plainError } from "../../shared/plainError";
-import { gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
+import { gameAppNeedsSetup, gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
 import { runsOnAndroid } from "../../shared/platform";
 import { useTranslation } from "../../i18n/useTranslation";
 
@@ -101,7 +101,8 @@ export function LoginView() {
   // the client has set it up, and signed out it cannot, so a fresh machine
   // is told how before the click rather than after it. `checked` keeps the
   // note from flashing up before the first look at the disk.
-  // On Android the game is FAF's game app instead, which the player installs.
+  // On Android the game is an engine app instead, which the player installs
+  // and chooses in Settings.
   const gameApp = useGameAppStatus();
   const android = runsOnAndroid();
   const gameMissing = useAppStore(
@@ -223,7 +224,7 @@ export function LoginView() {
             {t(gamePending ? "auth.offlineSetupPending" : "auth.offlineSetupMissing")}
           </StatusNotice>
         )}
-        {gameApp && gameApp.state !== "ready" && (
+        {gameApp && gameAppNeedsSetup(gameApp.state) && (
           <StatusNotice tone="info" className="login-offline-setup">
             {t(gameAppStateKey(gameApp.state))} {t("gameApp.installHint")}
           </StatusNotice>
