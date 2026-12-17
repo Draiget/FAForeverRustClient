@@ -59,11 +59,23 @@ export function replayWinner(teams: (ReplayTeam | RosterTeam)[]): string | null 
   if (!soleTeam) {
     const winning = playing.filter((_, index) => kinds[index] === "victory");
     if (winning.length > 0) {
-      return t("replays.vault.winner", { winner: winning.map((team) => teamName(team.team, false)).join(", ") });
+      return t("replays.vault.winner", { winner: winning.map(winningTeamName).join(", ") });
     }
   }
   if (kinds.includes("draw")) return t("replays.roster.draw");
   return null;
+}
+
+/**
+ * A winning side named after who was on it (issue 837). "Team 1" is a slot
+ * number, and in a matchmaker game nobody picked it: a one-player side is that
+ * player, a larger one "Team <first player>", as the server titles matchmaker
+ * games ("Team A Vs Team B").
+ */
+function winningTeamName(team: ReplayTeam | RosterTeam): string {
+  const [first] = team.players;
+  if (!first) return teamName(team.team, false);
+  return team.players.length === 1 ? first.name : t("replays.live.team", { team: first.name });
 }
 
 export type RosterPlayer = ReplayPlayer & {
