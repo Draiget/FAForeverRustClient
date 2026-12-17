@@ -794,6 +794,30 @@ impl GameProcess {
     }
 }
 
+/// An offline game in FAF's game app (Android): FAF's main menu, where the
+/// player sets up a skirmish against the AI. The game app's offline start
+/// takes no map and no featured mod but `faf`, so a launch that names a map
+/// (a lesson's, a tutorial's) or another mod is refused here, in words.
+async fn offline_in_game_app(
+    game_app: &dyn crate::ports::game_app::GameAppPort,
+    featured_mod: &str,
+    map: &str,
+) -> Result<(), String> {
+    use crate::ports::game_app::{GameAppStart, GAME_APP_FEATURED_MOD};
+    if !map.is_empty() {
+        return Err(
+            "the game app opens FAF's menu alone, and cannot start a map from the client yet"
+                .into(),
+        );
+    }
+    if featured_mod != GAME_APP_FEATURED_MOD {
+        return Err(format!(
+            "the game app plays FAF's own game alone, not {featured_mod}"
+        ));
+    }
+    crate::infra::game_app::start_checked(game_app, GameAppStart::offline()).await
+}
+
 #[async_trait]
 impl ProcessPort for GameProcess {
     #[cfg(not(target_os = "android"))]
@@ -822,6 +846,10 @@ impl ProcessPort for GameProcess {
 
     fn multiple_instances(&self) -> bool {
         self.multiple_instances.load(Ordering::Relaxed)
+    }
+
+    fn game_is_an_app(&self) -> bool {
+        crate::infra::game_app::game_app().is_some()
     }
 
     fn supports_game_attention(&self) -> bool {
@@ -917,6 +945,9 @@ impl ProcessPort for GameProcess {
     /// with several copies allowed they start beside whatever runs and leave
     /// the game slot to the launches that need it: a live game, a lesson.
     async fn launch_offline(&self, featured_mod: String, map: String) -> Result<(), String> {
+        if let Some(game_app) = crate::infra::game_app::game_app() {
+            return offline_in_game_app(game_app.as_ref(), &featured_mod, &map).await;
+        }
         let beside = self.multiple_instances.load(Ordering::Relaxed);
         self.offline(featured_mod, map, beside).await.map(|_| ())
     }
@@ -929,6 +960,11 @@ impl ProcessPort for GameProcess {
         featured_mod: String,
         map: String,
     ) -> Result<Option<PathBuf>, String> {
+        if let Some(game_app) = crate::infra::game_app::game_app() {
+            return offline_in_game_app(game_app.as_ref(), &featured_mod, &map)
+                .await
+                .map(|()| None);
+        }
         self.offline(featured_mod, map, false).await
     }
 

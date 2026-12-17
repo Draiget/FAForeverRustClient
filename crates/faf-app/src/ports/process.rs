@@ -143,6 +143,14 @@ pub trait ProcessPort: Send + Sync {
         self.game_running()
     }
 
+    /// Whether the game is an app of its own here, FAF's game app on Android,
+    /// which keeps its own game files: then an offline game needs no install
+    /// of the client's and no update before it. A port that launches nothing
+    /// has none.
+    fn game_is_an_app(&self) -> bool {
+        false
+    }
+
     /// Whether the player allowed more than one Forged Alliance at once
     /// (Settings, Game). A port that launches nothing allows nothing.
     fn multiple_instances(&self) -> bool {
