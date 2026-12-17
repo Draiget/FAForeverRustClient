@@ -281,6 +281,10 @@ pub trait ProcessPort: Send + Sync {
     /// launcher that starts no process.
     fn set_faf_debugger(&self, _enabled: bool) {}
 
+    /// Who is signed in, for the name a first `game.prefs` profile gets.
+    /// Defaulted to nothing for a launcher that starts no process.
+    fn set_player_login(&self, _login: String) {}
+
     /// Whether the next launches may start beside a Forged Alliance this
     /// launcher already runs (Settings, Game, "Allow multiple instances"):
     /// another replay beside an open replay, "Play offline" or a tutorial

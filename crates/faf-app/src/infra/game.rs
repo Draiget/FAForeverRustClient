@@ -196,6 +196,9 @@ pub struct GameProcess {
     borderless_window: AtomicBool,
     /// Start the game through FAF's debugger; see `infra::fa_debugger`.
     faf_debugger: AtomicBool,
+    /// The account last signed in, for the name of a first `game.prefs`
+    /// profile. Kept after signing out: the player is the same one.
+    player_login: Mutex<Option<String>>,
     /// The player's own programs started alongside each launch; see
     /// `infra::companions`. Shared with the exit watchers, which close the
     /// ones that asked to go with the game.
@@ -227,6 +230,7 @@ impl GameProcess {
             steam_presence: AtomicBool::new(false),
             borderless_window: AtomicBool::new(false),
             faf_debugger: AtomicBool::new(false),
+            player_login: Mutex::new(None),
             companions: Arc::new(Companions::system()),
             next_launch: AtomicU64::new(1),
             pending_replacement: Mutex::new(None),
@@ -384,8 +388,9 @@ impl GameProcess {
         // which is how starting a replay ended the game somebody was in the
         // middle of joining, and that is what was reported. A second install
         // (Settings, Paths, replay install) makes both run side by side, with
-        // the `game.prefs` flag [`allow_second_instance`] sets before every
-        // launch: without it FA refuses a second copy of itself on its own.
+        // the `game.prefs` flag [`prepare_prefs_before_launch`] sets before
+        // every launch: without it FA refuses a second copy of itself on its
+        // own.
         //
         // Unless the player asked for exactly that, in Settings, Game: with
         // several copies allowed, one install runs as many as are started,
@@ -684,6 +689,16 @@ impl GameProcess {
             .any(|copy| copy.slot == slot)
     }
 
+    /// What a first `game.prefs` profile is called: what FAF's lobby would
+    /// call it, or the game's own name for a player it knows nothing about.
+    fn profile_name(&self, login: Option<&str>) -> String {
+        login
+            .filter(|login| !login.is_empty())
+            .map(str::to_owned)
+            .or_else(|| self.player_login.lock_or_recover().clone())
+            .map_or_else(|| "Player".to_owned(), |login| format!("FAF_{login}"))
+    }
+
     /// A single-player game on the live install, in the game slot or, with
     /// `beside`, as an extra copy; and where it was told to write its log.
     async fn offline(
@@ -696,7 +711,7 @@ impl GameProcess {
         let path = self.config.lock_or_recover().game_path.clone();
         crate::infra::game_prefs_backup::backup_if_due();
         let log_path = crate::infra::game_logs::next_path("offline", None)?;
-        allow_second_instance(&path).await;
+        prepare_prefs_before_launch(&path, &self.profile_name(None)).await;
         self.spawn(
             Slot::Game,
             &path,
@@ -877,7 +892,7 @@ impl ProcessPort for GameProcess {
             .as_ref()
             .map(|recorder| recorder.savereplay_url(params.game_id, &params.player_login));
 
-        allow_second_instance(&path).await;
+        prepare_prefs_before_launch(&path, &self.profile_name(Some(&params.player_login))).await;
         let result = self.spawn(
             Slot::Game,
             &path,
@@ -924,7 +939,7 @@ impl ProcessPort for GameProcess {
             self.end_previous(Slot::Replay).await;
         }
         let path = self.config.lock_or_recover().replay_game_path.clone();
-        allow_second_instance(&path).await;
+        prepare_prefs_before_launch(&path, &self.profile_name(None)).await;
         self.spawn(Slot::Replay, &path, &args, "replay", false)
     }
 
@@ -990,6 +1005,10 @@ impl ProcessPort for GameProcess {
 
     fn set_faf_debugger(&self, enabled: bool) {
         self.faf_debugger.store(enabled, Ordering::Relaxed);
+    }
+
+    fn set_player_login(&self, login: String) {
+        *self.player_login.lock_or_recover() = Some(login);
     }
 
     fn set_multiple_instances(&self, enabled: bool) {
@@ -1086,21 +1105,17 @@ fn end_launch(companions: Arc<Companions>, launch: LaunchId) {
     }
 }
 
-/// Set the `game.prefs` flag that lets this launch start next to a Forged
-/// Alliance that is already running: a replay watched from a lobby, or a game
-/// joined while a replay is open. See
-/// [`crate::infra::mods::allow_second_game_instance`].
+/// [`crate::infra::mods::prepare_game_prefs`] before launching `game_path`.
 ///
 /// Only for an executable that exists, since nothing starts otherwise and the
 /// launch fails on that in [`GameProcess::spawn`]. Not a reason to refuse the
-/// launch either: without the flag the game still starts, just not beside
-/// another copy.
-async fn allow_second_instance(game_path: &str) {
+/// launch either: without this write the game still attempts to start.
+async fn prepare_prefs_before_launch(game_path: &str, profile_name: &str) {
     if game_path.is_empty() || !Path::new(game_path).is_file() {
         return;
     }
-    if let Err(reason) = crate::infra::mods::allow_second_game_instance().await {
-        tracing::warn!(%reason, "could not let a second Forged Alliance start");
+    if let Err(reason) = crate::infra::mods::prepare_game_prefs(profile_name).await {
+        tracing::warn!(%reason, "could not prepare game.prefs before launch");
     }
 }
 
@@ -1620,10 +1635,7 @@ fn prefs_arguments(
     let Some(path) = configured else {
         return Vec::new();
     };
-    if additional
-        .iter()
-        .any(|argument| argument.eq_ignore_ascii_case("/prefs"))
-    {
+    if crate::infra::paths::PrefsArgument::is_present(additional) {
         return Vec::new();
     }
     match prefs_relative_to(prefs_dir, path, wrapped) {

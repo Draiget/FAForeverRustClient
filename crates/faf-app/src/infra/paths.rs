@@ -15,10 +15,128 @@ use std::sync::{OnceLock, RwLock};
 use faf_domain::state::{PathPreferences, ResolvedPaths};
 
 use crate::ports::paths::PathsPort;
+use crate::sync::RwLockExt;
 
 fn overrides() -> &'static RwLock<PathPreferences> {
     static OVERRIDES: OnceLock<RwLock<PathPreferences>> = OnceLock::new();
     OVERRIDES.get_or_init(|| RwLock::new(PathPreferences::default()))
+}
+
+/// A validated relative `/prefs` value, ready to join onto the game's
+/// preference folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RelativePrefs {
+    /// How many folders to climb out of the game's preference folder.
+    parent_steps: usize,
+    /// Intermediate subdirectories below that point.
+    dirs: Vec<String>,
+    /// Final file name; always a non-empty normal path segment.
+    file_name: String,
+}
+
+impl RelativePrefs {
+    /// Resolve the parent directory and file name relative to `base`,
+    /// collapsing any `..` segments lexically so nonexistent intermediate
+    /// folders do not hide an existing target on POSIX or leak `..` into
+    /// displayed paths.
+    pub(crate) fn dir_and_file(&self, mut base: PathBuf) -> (PathBuf, &str) {
+        for _ in 0..self.parent_steps {
+            base.pop();
+        }
+        for dir in &self.dirs {
+            base.push(dir);
+        }
+        (base, &self.file_name)
+    }
+}
+
+/// What a `/prefs` switch in the additional launch arguments names.
+///
+/// The game appends the argument to its own preference folder rather than
+/// taking a full path (#774), so a drive or root prefix cannot be opened.
+///
+/// Any switch at all, [`Self::MissingValue`] and [`Self::Unopenable`]
+/// included, stops the launcher adding Settings' `game.prefs` beside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PrefsArgument {
+    /// No `/prefs` switch in the arguments.
+    Absent,
+    /// A relative file inside or reached from the game's preference folder.
+    Relative(RelativePrefs),
+    /// `/prefs` with nothing after it. The game passes over a switch without
+    /// its value and opens its own `Game.prefs`.
+    MissingValue,
+    /// A value the client cannot place in the game's preference folder:
+    /// empty, rooted, on a drive, or naming a folder. The game appends it to
+    /// that folder all the same, so there is no file the client can say it
+    /// opens, and none is prepared before a launch.
+    Unopenable,
+}
+
+impl PrefsArgument {
+    /// Whether `arguments` carries a `/prefs` switch at all.
+    pub(crate) fn is_present(arguments: &[impl AsRef<str>]) -> bool {
+        Self::switch_index(arguments).is_some()
+    }
+
+    fn switch_index(arguments: &[impl AsRef<str>]) -> Option<usize> {
+        arguments
+            .iter()
+            .position(|argument| argument.as_ref().eq_ignore_ascii_case("/prefs"))
+    }
+
+    /// Parse the first `/prefs` switch out of `arguments`.
+    pub(crate) fn parse(arguments: &[impl AsRef<str>]) -> Self {
+        let Some(switch) = Self::switch_index(arguments) else {
+            return Self::Absent;
+        };
+        let Some(raw) = arguments.get(switch + 1).map(AsRef::<str>::as_ref) else {
+            return Self::MissingValue;
+        };
+        // Check drive letters and leading separators by bytes rather than
+        // `Path::components`: off Windows `Path` has no `Component::Prefix`,
+        // so `D:/mine.prefs` under Wine would otherwise look relative.
+        if raw.starts_with(['/', '\\'])
+            || raw.ends_with(['/', '\\'])
+            || matches!(raw.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
+        {
+            return Self::Unopenable;
+        }
+        let mut parent_steps = 0usize;
+        let mut segments: Vec<String> = Vec::new();
+        let mut last_normal = false;
+        for part in raw.split(['/', '\\']) {
+            match part {
+                "" => {}
+                "." => last_normal = false,
+                ".." => {
+                    if segments.pop().is_none() {
+                        parent_steps += 1;
+                    }
+                    last_normal = false;
+                }
+                name => {
+                    segments.push(name.to_string());
+                    last_normal = true;
+                }
+            }
+        }
+        match (last_normal, segments.pop()) {
+            (true, Some(file_name)) => Self::Relative(RelativePrefs {
+                parent_steps,
+                dirs: segments,
+                file_name,
+            }),
+            _ => Self::Unopenable,
+        }
+    }
+}
+
+static PREFS_ARGUMENT: RwLock<PrefsArgument> = RwLock::new(PrefsArgument::Absent);
+
+/// The `/prefs` override from Settings, Game launch arguments, if any.
+pub(crate) fn prefs_argument() -> PrefsArgument {
+    PREFS_ARGUMENT.read_or_recover().clone()
 }
 
 /// Read one configured path.
@@ -86,6 +204,11 @@ impl PathsPort for ConfiguredPaths {
         if let Ok(mut guard) = overrides().write() {
             *guard = preferences;
         }
+    }
+
+    fn set_launch_arguments(&self, arguments: &[String]) {
+        let parsed = PrefsArgument::parse(arguments);
+        *PREFS_ARGUMENT.write_or_recover() = parsed;
     }
 
     /// Ask each helper what it would use right now, which is the only honest
@@ -218,5 +341,54 @@ mod tests {
                 assert_eq!(config.generator_dir(), PathBuf::from("C:/faf/generator"));
             },
         );
+    }
+
+    #[test]
+    fn a_prefs_argument_names_a_file_in_the_games_folder() {
+        let folder =
+            std::path::Path::new("/local/Gas Powered Games/Supreme Commander Forged Alliance");
+        assert_eq!(PrefsArgument::parse(&["/windowed"]), PrefsArgument::Absent);
+        let PrefsArgument::Relative(simple) =
+            PrefsArgument::parse(&["/windowed", "/PREFS", "Other.prefs"])
+        else {
+            panic!("expected Relative for Other.prefs");
+        };
+        assert_eq!(
+            simple.dir_and_file(folder.to_path_buf()),
+            (folder.to_path_buf(), "Other.prefs")
+        );
+        // Backslashes split into normal segments rather than mixing `/` on Windows.
+        let PrefsArgument::Relative(nested) = PrefsArgument::parse(&["/prefs", r"sub\Other.prefs"])
+        else {
+            panic!(r"expected Relative for sub\Other.prefs");
+        };
+        let (dir, file) = nested.dir_and_file(folder.to_path_buf());
+        assert_eq!(dir.as_os_str(), folder.join("sub").as_os_str());
+        assert_eq!(file, "Other.prefs");
+        // No value: the game opens its own `Game.prefs`.
+        assert_eq!(
+            PrefsArgument::parse(&["/prefs"]),
+            PrefsArgument::MissingValue
+        );
+        // Nothing the game can open: empty, rooted/drive paths, or directories.
+        for unusable in [
+            &["/prefs", ""][..],
+            &["/prefs", "."][..],
+            &["/prefs", ".."][..],
+            &["/prefs", "sub/"][..],
+            &["/prefs", "sub/."][..],
+            &["/prefs", "sub/.."][..],
+            &["/prefs", "/elsewhere/mine.prefs"][..],
+            &["/prefs", r"\elsewhere\mine.prefs"][..],
+            &["/prefs", "D:/mine.prefs"][..],
+            &["/prefs", r"C:\mine.prefs"][..],
+            &["/prefs", "D:mine.prefs"][..],
+        ] {
+            assert_eq!(
+                PrefsArgument::parse(unusable),
+                PrefsArgument::Unopenable,
+                "expected Unopenable for {unusable:?}"
+            );
+        }
     }
 }
