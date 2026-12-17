@@ -2,9 +2,9 @@
 
 How the Android build of this client starts Supreme Commander: Forged
 Alliance, and what it may start. Written for the follow-up to #784 that the
-maintainer's review of 2026-11-24 set out: replays and offline games against
-the AI only, the game app installed by the player, the client finding it by
-package name and signing certificate.
+maintainer's review of 2026-11-24 set out, and as the maintainer decided on
+2026-12-17: replays and offline games against the AI only, in an engine app
+the player downloads, installs and chooses in Settings at their own risk.
 
 Sources, as of 2026-12-17:
 
@@ -25,24 +25,37 @@ Sources, as of 2026-12-17:
 - FAForever/uid#18 (faf-uid for Android), open. Not needed here: the
   Android client never opens a lobby session.
 
-## Which app is "the game app"
+## Which app is the engine app
 
-There are two Android builds of the game today, and only one of them can be
-started from another app.
+The player's choice. The client neither ships, downloads nor installs one,
+and it pins none: Settings lists the apps installed on the device, the
+player picks the one they installed, reads that it does not come from FAF
+and that the client cannot check what it does, ticks that they use it at
+their own risk, and only then is it chosen. That is the maintainer's
+decision of 2026-12-17: the risk of a downloaded engine is the player's,
+and none of it comes from the client.
+
+There are two Android builds of the game today:
 
 | | Upstream scfa-re (`Draiget/scfa-re#646`) | M3RT1N99's game app |
 |---|---|---|
 | Application id | `dev.draiget.scfare` | `io.github.m3rt1n99.fafre` |
-| Signed by | the build machine's debug key (CI artifact); release signing is still the owner's open question | M3RT1N99's own key, SHA-256 `d6fc846e55052b8ac69985e5b0692a7a5756f9410533f2d0f3dbf6bfc7d3fe4a`, the same for every release from 0.12.0 to 0.17.1 |
-| Started from another app | No. `SetupActivity` is the launcher entry and `GameActivity` is not exported; there is no launch action and no status provider | Yes, through the launcher contract below |
+| Signed by | the build machine's debug key (CI artifact) | M3RT1N99's own key, SHA-256 `d6fc846e55052b8ac69985e5b0692a7a5756f9410533f2d0f3dbf6bfc7d3fe4a`, the same for every release from 0.12.0 to 0.17.1 |
+| Offline games from the client | Yes: its start screen | Yes: its start screen |
+| Replays from the client | No: no launch action, no status provider | Yes, through the launcher contract below, for a caller it allows |
 | Where it is published | CI artifacts of pull requests, kept a week | GitHub pre-releases of a personal fork |
 
-So the client can only be built against M3RT1N99's game app for now, and it
-pins that app's package name and certificate. Both are placeholders for an
-official faf-re Android build: when faf-re publishes one, its application id
-and its release certificate replace them in `GameAppPlugin.kt` and in the
-manifest's `<queries>`. Pinning a personal key in a released client is a
-maintainer decision, which the pull request asks for explicitly.
+Both are listed first in the picker by name (`KNOWN_ENGINES`), which trusts
+neither: a fork under another application id is listed with every other app
+that has a start screen, behind "Show all apps".
+
+**Trust on first use.** When the player chooses an app, the client records
+the SHA-256 of its signing certificates as they are then. An app of that
+name signed by anyone else later (uninstalled and replaced) reads as "now
+signed by someone else" and is never asked anything or started until the
+player chooses it again. One signer is compared with its certificate's
+history, so a key its publisher rotated keeps passing; several signers, and
+Android before 9, must be the very same certificates.
 
 ## The launcher contract (game app side)
 
@@ -55,10 +68,16 @@ From the game app's `android/README.md`. "Contract 1" is what 0.17.1 ships;
   with `PackageManager.hasSigningCertificate(..., CERT_INPUT_SHA256)`, which
   knows a rotated key's past and gives a package of several signers none of
   theirs.
-- **Visibility.** The client declares
-  `<queries><package android:name="io.github.m3rt1n99.fafre" /></queries>`;
-  without it Android 11 and later hide the game app's provider and
-  activities.
+- **Visibility.** The client's manifest makes every app with a start screen
+  visible (`<queries>` with `MAIN`/`LAUNCHER`), plus both known engine apps
+  by name; no `QUERY_ALL_PACKAGES`. Without it Android 11 and later hide
+  another app's provider and activities. An engine app without a start
+  screen (contract 2's `engine` flavor) is visible only by name, so a fork
+  of that kind needs its id added, or a shared action both sides declare.
+- **Names.** The contract's names carry the engine app's own application
+  id; the client assumes `<id>.status`, `<id>.action.PLAY` and
+  `<id>.extra.*` for whichever app is chosen, as the table below writes them
+  for M3RT1N99's.
 - **Status.** `content://io.github.m3rt1n99.fafre.status/game_data` and
   `/last_game`, read-only. A caller it does not allow gets the columns and no
   row. `game_data.game_running` is 1 while the game's process runs.
@@ -98,78 +117,81 @@ From the game app's `android/README.md`. "Contract 1" is what 0.17.1 ships;
 
 ## What the client does (this branch)
 
-- **Detection** (`GameAppPlugin.status`): the package is installed; it is
-  signed by one of the pinned certificates (`hasSigningCertificate` on
-  Android 9+, one signer's SHA-256 before it); it has the status provider
-  (else "too old"); the provider answers this client (else "refuses this
-  client"). An app of the right name and another signer is reported as such
-  and is never asked anything or started. Settings, Paths shows the result
-  in place of the two executable paths, and a banner says what stands in the
-  way until the game app is ready.
-- **Launch** (`faf_app::ports::game_app`): a start is a `GameAppLaunch`,
-  either `Replay(path)` or `Offline`, with the replay's game version and map.
-  Its switches pass `check_arguments`, an allowlist with one entry, `/replay`
-  with a loopback live-replay URL, the `engine` start's set. `/gpgnet`,
-  `/hostgame`, `/joingame`, `/savereplay`, `/nativenet`, `/rejoin` and the
-  rest are refused, in any case, before the start leaves Rust; the Kotlin
-  checks the same once more before the intent is built. No screen sends a
-  switch today: live replays stay out of the Android client while the list
-  of running games comes from the lobby.
-- **Watch** (local, vault and "open replay"): `ReplayPlayback` decodes the
-  replay to `.scfareplay` as on the desktop, then, where the game app is
-  registered, hands it over instead of staging an install. Only replays of
-  the `faf` featured mod; a replay's sim mods are left out, with a warning.
-  The shell copies the replay into `cache/game-app-replay/`, which the
-  client's `FileProvider` shares, and the intent grants read access to that
-  one URI.
-- **Play offline** (sign-in screen and the profile menu): skips the desktop
-  install check and the updater, and starts the game app's offline start.
-  A lesson or tutorial that names a map is refused with a reason.
-  Games against the AI on Android are offline games in the engine alone:
-  the player sets up the skirmish in FAF's own menu. A game hosted online
-  with AI opponents and no other player (how most AI games are played on
-  the desktop) is not offered on Android and is not to be built; the
-  maintainer decided so on 2026-12-17. Hosting stays compiled out with the
-  rest of the lobby.
-- **Handover**: the client polls the game app's status every 0.5 s until
-  `game_running` is 1 (the start is the game app's), or the game app answers
-  (a refusal, shown to the player with its message and code), for at most
-  60 s. The game's end is only logged: Android lets no app end another app's
-  activity, and nothing in the client waits for it.
+- **Choice** (`GameAppPlugin.engines`, `choose`, `forget`; Settings, Paths):
+  the list, the warning with its own-risk tick box, the recorded
+  certificate. Stored in the app's own preferences on the device.
+- **Status** (`GameAppPlugin.status`): chosen or not; still installed; still
+  signed as when chosen; whether it offers the launcher contract under its
+  id; whether its status provider answers this client. Settings shows it,
+  and a banner and the sign-in screen say what to do while nothing usable is
+  chosen. An app that offers no contract or refuses this client is "offline
+  only", not an error.
+- **Play offline** (sign-in screen and the profile menu): opens the chosen
+  app's start screen, as its icon does, where the player sets up the
+  skirmish in the game's own menu. Works with any engine app, no contract
+  needed. Skips the desktop install check and the updater. A lesson or
+  tutorial that names a map is refused with a reason.
+  Games against the AI on Android are offline games in the engine alone. A
+  game hosted online with AI opponents and no other player (how most AI
+  games are played on the desktop) is not offered on Android and is not to
+  be built; the maintainer decided so on 2026-12-17. Hosting stays compiled
+  out with the rest of the lobby.
+- **Watch** (local, vault and "open replay"): needs the launcher contract
+  and the engine app's yes. `ReplayPlayback` decodes the replay to
+  `.scfareplay` as on the desktop, then hands it over instead of staging an
+  install. Only replays of the `faf` featured mod; a replay's sim mods are
+  left out, with a warning. The shell copies the replay into
+  `cache/game-app-replay/`, which the client's `FileProvider` shares, and
+  the intent grants read access to that one URI.
+- **Launch rules** (`faf_app::ports::game_app`): a start is a
+  `GameAppLaunch`, either `Replay(path)` or `Offline`, with the replay's game
+  version and map. Its switches pass `check_arguments`, an allowlist with
+  one entry, `/replay` with a loopback live-replay URL, the `engine` start's
+  set. `/gpgnet`, `/hostgame`, `/joingame`, `/savereplay`, `/nativenet`,
+  `/rejoin` and the rest are refused, in any case, before the start leaves
+  Rust; the Kotlin checks the same once more before the intent is built. No
+  screen sends a switch today: live replays stay out of the Android client
+  while the list of running games comes from the lobby.
+- **Handover** of a replay: the client polls the engine app's status every
+  0.5 s until `game_running` is 1 (the start is the app's), or the app
+  answers (a refusal, shown to the player with its message and code), for
+  at most 60 s. The game's end is only logged: Android lets no app end
+  another app's activity, and nothing in the client waits for it.
 
 The lobby gate of #784 is untouched: nothing here is behind a setting, and no
 type in this path can carry a lobby switch.
 
-## What the game app still has to do
+## What the engine app has to do for replays
+
+Offline games need nothing from the engine app. Replays need:
 
 1. **Trust the client.** Add the FAF client's release certificate to
    `Callers.ALLOWED`. The maintainers create and hold that key (#784); its
-   SHA-256 is published once it exists. Until then only a client built with
-   M3RT1N99's debug key passes `CALLER`, and a client from this repository's
-   release job is refused with `contract = refused`.
-2. **Ship the `engine` start (contract 2)** and apply it to callers signed
+   SHA-256 is published once it exists. Until then a client from this
+   repository's release job reads as "offline only: takes no replays from
+   this client". The debug APK the CI builds is signed with a throwaway key
+   and is refused the same way.
+2. **The launcher contract upstream.** Draiget/scfa-re and a FAF fork of it
+   have none yet (`#646` has no launch action and no status provider). With
+   it, any engine app the player chooses takes replays the same way.
+3. **Ship the `engine` start (contract 2)** and apply it to callers signed
    with the FAF client's certificate: `LAUNCHER_ARGUMENTS` limited to
    `/replay <loopback live replay>` or nothing, `REJOIN_*` refused, nothing
-   fetched. This is the game-app half of "checked on both sides".
-3. **An official build.** A faf-re (FAForever or Draiget) Android release
-   with a stable application id and release certificate, and the launcher
-   contract upstream (`#646` has none yet). The client then pins that id and
-   certificate instead of M3RT1N99's, and may later offer installing it,
-   pinned by SHA-256 (the review's condition).
+   fetched. This is the engine-app half of "checked on both sides".
 4. **Bringing files in.** Contract 2's `engine` flavor fetches nothing. The
    client side of `start_needs` and `files_begin`/`files_commit`/
-   `files_finish` (FAF's game files, maps and mods into the game app's inbox)
-   is not in this branch; with contract 1 the game app fetches them itself.
+   `files_finish` (FAF's game files, maps and mods into the app's inbox) is
+   not in this branch; with contract 1 the app fetches them itself.
 5. **Sim mods.** A replay that needs sim mods plays without them until the
    client brings mods in (item 4).
 
 ## Not verified
 
-- Nothing in this branch has run on a device or the emulator: this machine
-  has no Android NDK or Rust Android target, so `src-tauri/src/android.rs`
-  and `GameAppPlugin.kt` are compiled by nobody yet. The logic they call
-  (`src-tauri/src/game_app.rs`, `faf_app::ports::game_app`) builds and is
-  covered by tests on the desktop.
-- `hasSigningCertificate` against the 0.17.1 APK's certificate.
+- Nothing here has run on a device or the emulator yet. The CI job
+  "Android - debug APK" compiles the Kotlin and the Android-only Rust and
+  keeps the APK as the run's artifact; this machine has no Android NDK.
+- The picker against a real device's app list, the recorded certificate
+  against the 0.17.1 APK and Draiget's CI APK, and the start screen opening
+  over the client.
 - That Tauri resolves `app_cache_dir()` to the activity's `cacheDir`, which
   the existing `<cache-path path=".">` in `res/xml/file_paths.xml` shares.
