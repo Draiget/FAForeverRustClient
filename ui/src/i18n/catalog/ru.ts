@@ -1356,7 +1356,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   "settings.general.navigation.mouseGestures.label": "Перетаскивание правой кнопкой для возврата",
   "settings.general.navigation.mouseGestures.hint": "Удерживайте правую кнопку и тяните влево, чтобы вернуться, или вправо, чтобы пойти вперёд.",
   "settings.general.navigation.cycleTabs.label": "Ctrl+Tab переключает вкладки",
-  "settings.general.navigation.cycleTabs.hint": "Ctrl+Tab переходит на следующую вкладку, Ctrl+Shift+Tab — на предыдущую.",
+  "settings.general.navigation.cycleTabs.hint": "Ctrl+Tab переходит на следующую вкладку, а Ctrl+Shift+Tab на предыдущую.",
   "settings.general.navigation.backKey.label": "Клавиша «назад»",
   "settings.general.navigation.backKey.hint": "Возвращает назад, когда закрывать больше нечего. Alt+Влево и Alt+Вправо всегда работают как «назад» и «вперёд».",
   "settings.general.navigation.backKey.escape": "Esc",
