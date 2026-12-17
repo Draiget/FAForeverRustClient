@@ -1,5 +1,4 @@
-- The number next to Matchmaker counts only the players in the queues you have selected.
-- Replay lists name the winner by player, or as "Team <player>", instead of "Team 1".
+- Matchmaker replays name each side as the game's title does, such as "Team Alice", instead of "Team 1".
 - Chat lists disconnected players in a collapsed "Away" group.
 - Clan rosters on profiles can be sorted by name, join date or account age.
 - Go back and forward through the client with the mouse's side buttons, a right-click drag, Alt+Left/Right or Escape, and switch tabs with Ctrl+Tab. Each can be turned off in Settings > General.
