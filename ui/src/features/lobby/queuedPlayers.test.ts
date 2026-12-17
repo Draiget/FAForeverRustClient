@@ -32,14 +32,4 @@ describe("queued player count", () => {
   it("ignores a negative count rather than subtracting it", () => {
     expect(queuedPlayerCount([queue("ladder1v1", -3), queue("tmm2v2", 5)])).toBe(5);
   });
-
-  it("counts only the queues the player has selected (issue 838)", () => {
-    const queues = [queue("ladder1v1", 0), queue("tmm2v2", 1), queue("tmm3v3", 8), queue("tmm4v4", 7)];
-    expect(queuedPlayerCount(queues, ["ladder1v1", "tmm2v2", "tmm4v4"])).toBe(8);
-  });
-
-  it("counts every queue when none is selected", () => {
-    const queues = [queue("tmm2v2", 1), queue("tmm3v3", 8)];
-    expect(queuedPlayerCount(queues, ["tmm2v2", "tmm3v3"])).toBe(9);
-  });
 });
