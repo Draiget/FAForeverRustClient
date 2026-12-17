@@ -1,2 +1,1 @@
-- Starting the game on Windows without an existing profile now uses your desktop resolution and refresh rate.
-- A `/prefs` argument in game launch settings now applies to the client as well as the game.
+- On Windows, a first game start without a profile uses your desktop resolution, and a /prefs launch argument now applies to the client too.
