@@ -129,13 +129,19 @@ export function filterLocalReplays(
     const players = targetPlayers.length > 0 || slot !== null
       ? replay.teams.flatMap((team) => team.players)
       : [];
+    const named = (name: string, target: string) => {
+      const normalized = name.toLocaleLowerCase();
+      return query.exactPlayer ? normalized === target : normalized.includes(target);
+    };
     const matchesPlayer = targetPlayers.length === 0 || targetPlayers.every((target, index) =>
-      players.some((player) => {
-        const normalized = player.name.toLocaleLowerCase();
-        const named = query.exactPlayer ? normalized === target : normalized.includes(target);
+      players.some((player) =>
         // The slot narrows the first name only, as it does in the vault.
-        return named && (index > 0 || slot === null || player.startSpot === slot);
-      })
+        named(player.name, target) && (index > 0 || slot === null || player.startSpot === slot))
+      // An observer has no army, so the teams leave out a player who only
+      // watched. The recorder is who saved the file, and was in the game
+      // either way: without this "My replays" hid every game the player
+      // hosted or joined as an observer (issue 841). It has no slot.
+      || (index > 0 || slot === null) && replay.recorder !== "" && named(replay.recorder, target)
     );
     const matchesSlot = slot === null
       || targetPlayers.length > 0
