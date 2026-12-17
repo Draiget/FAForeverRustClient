@@ -13,8 +13,9 @@
 // tells them apart by leaderboard (see `VaultReplay::leaderboard`); a local
 // file carries no leaderboard and keeps its slot numbers.
 
+// The server's words, parsed out of a title and never shown as they are.
 const SIDE_SEPARATOR = " Vs ";
-const TEAM_PREFIX = "Team ";
+const TEAM_PREFIX = /^Team /;
 
 /** Whether a game rated on this leaderboard came from the matchmaker. */
 export function isMatchmakerLeaderboard(leaderboard: string | undefined): boolean {
@@ -47,7 +48,7 @@ export function matchmakerSideNames(
 
   const named = new Map<number, string>();
   for (const side of sides) {
-    const lead = (side.startsWith(TEAM_PREFIX) ? side.slice(TEAM_PREFIX.length) : side).toLocaleLowerCase();
+    const lead = side.replace(TEAM_PREFIX, "").toLocaleLowerCase();
     const team = playing.find((candidate) =>
       !named.has(candidate.team)
       && candidate.players.some((player) => player.name.toLocaleLowerCase() === lead));
