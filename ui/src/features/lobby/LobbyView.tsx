@@ -192,7 +192,7 @@ export function LobbyView() {
       <PlayModeTabs
         mode={lobby.playMode}
         customGames={customGames.length}
-        queuedPlayers={queuedPlayerCount(lobby.matchmakerQueues)}
+        queuedPlayers={queuedPlayerCount(lobby.matchmakerQueues, browsing.matchmakerUnselectedQueues)}
         coopGames={coopGames.length}
         galacticWarOnline={onlineCommanders(galacticWar.statistics)}
         onChange={(mode) =>
