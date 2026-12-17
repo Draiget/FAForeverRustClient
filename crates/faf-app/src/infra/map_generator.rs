@@ -178,6 +178,32 @@ struct GeneratorRun {
     child: tokio::process::Child,
     lines: tokio::io::Split<BufReader<tokio::process::ChildStdout>>,
     names: Vec<String>,
+    /// The last line the generator printed that was not blank: what a run
+    /// that fails without a word on stderr said last (issue 842).
+    last_output: Option<String>,
+}
+
+/// What a failed run is reported with (issue 842).
+///
+/// The generator's first stderr line is its actual complaint ("Spawn Count
+/// `5` not a multiple of Num Teams `2`"); everything after it is the usage
+/// dump, which would bury it. A run can also fail with nothing on stderr: a
+/// JVM that crashes writes its report to stdout, and an exception the
+/// generator catches itself is printed there too. That was reported to
+/// players as "no detail", so they had nothing to pass on; the last thing it
+/// printed and its exit code are.
+fn failure_detail(stderr: &str, last_output: Option<&str>, code: Option<i32>) -> String {
+    let exit = code.map_or_else(
+        || "it was stopped".to_string(),
+        |code| format!("exit code {code}"),
+    );
+    if let Some(first) = stderr.lines().map(str::trim).find(|line| !line.is_empty()) {
+        return first.to_string();
+    }
+    match last_output {
+        Some(line) => format!("{line} ({exit})"),
+        None => format!("no output ({exit})"),
+    }
 }
 
 /// Add the map names in one line of generator output to `names`, once each.
@@ -681,6 +707,7 @@ impl NeroxisMapGenerator {
             child,
             lines: BufReader::new(stdout).split(b'\n'),
             names: Vec::new(),
+            last_output: None,
         };
 
         // Drain stderr concurrently. The generator prints usage help there on a
@@ -745,6 +772,10 @@ impl NeroxisMapGenerator {
                     }
                     self.log_line(&line).await;
                     note_map_names(&mut run.names, &line);
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() {
+                        run.last_output = Some(trimmed.chars().take(200).collect());
+                    }
                     // The generator's own output is the only progress signal.
                     let _ = progress
                         .send(GeneratorUpdate::Status(GeneratorStatus::Generating {
@@ -799,10 +830,7 @@ impl NeroxisMapGenerator {
         // From here the generator has exited, so what it left of a failed run
         // can be cleared straight away.
         if !status.success() {
-            // The generator's first stderr line is its actual complaint
-            // ("Spawn Count `5` not a multiple of Num Teams `2`"); everything
-            // after it is the usage dump, which would bury it.
-            let detail = errors.lines().next().unwrap_or("no detail").to_string();
+            let detail = failure_detail(&errors, run.last_output.as_deref(), status.code());
             return RunOutcome::Failed(format!("the map generator failed: {detail}"));
         }
         if run.names.is_empty() {
@@ -2285,6 +2313,33 @@ mod tests {
         Fails,
         /// It waits until it is stopped.
         Waits,
+    }
+
+    /// Issue 842: a run that failed with nothing on stderr was reported as
+    /// "no detail".
+    #[test]
+    fn a_failure_says_what_the_generator_said_last() {
+        assert_eq!(
+            failure_detail(
+                "Spawn Count `5` not a multiple\nUsage: ...\n",
+                Some("Starting pipeline"),
+                Some(2)
+            ),
+            "Spawn Count `5` not a multiple"
+        );
+        assert_eq!(
+            failure_detail(
+                "\n",
+                Some("java.lang.OutOfMemoryError: Java heap space"),
+                Some(1)
+            ),
+            "java.lang.OutOfMemoryError: Java heap space (exit code 1)"
+        );
+        assert_eq!(
+            failure_detail("", None, Some(-1)),
+            "no output (exit code -1)"
+        );
+        assert_eq!(failure_detail("", None, None), "no output (it was stopped)");
     }
 
     /// A stand-in for `java`: a script that writes part of [`PARTIAL`],
