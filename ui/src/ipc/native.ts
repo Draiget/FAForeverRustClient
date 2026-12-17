@@ -14,6 +14,7 @@ import {
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   ClientNotification,
+  GameAppStatus,
   LogPreview,
   MapAnalysis,
   MarkedMapPreview,
@@ -29,6 +30,8 @@ import type {
 // definitions like the rest of `bindings.ts`, and handed on from here so
 // feature code keeps one import for the native boundary.
 export type {
+  GameAppState,
+  GameAppStatus,
   LogIssue,
   LogPreview,
   MapAnalysis,
@@ -296,6 +299,15 @@ export const native = {
   /** Download the newest FAF debugger, resolving with its version. */
   updateFafDebugger(): Promise<string> {
     return invoke<string>("update_faf_debugger");
+  },
+
+  /**
+   * FAF's game app on this device, the Android port of the game: whether it
+   * is installed, signed by its known publisher and open to this client.
+   * Null on the desktop, which has none.
+   */
+  gameAppStatus(): Promise<GameAppStatus | null> {
+    return invoke<GameAppStatus | null>("game_app_status");
   },
 
   /** Which engine the interface is being rendered by. */

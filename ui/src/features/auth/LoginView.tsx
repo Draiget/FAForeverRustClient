@@ -12,6 +12,8 @@ import { Icon } from "../../design-system/Icon";
 import { StatusNotice } from "../../design-system/StatusNotice";
 import { ACCOUNT_LINKS, openExternalUrl } from "../../shared/externalLinks";
 import { plainError } from "../../shared/plainError";
+import { gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
+import { runsOnAndroid } from "../../shared/platform";
 import { useTranslation } from "../../i18n/useTranslation";
 
 /**
@@ -99,7 +101,12 @@ export function LoginView() {
   // the client has set it up, and signed out it cannot, so a fresh machine
   // is told how before the click rather than after it. `checked` keeps the
   // note from flashing up before the first look at the disk.
-  const gameMissing = useAppStore((s) => s.state.install.checked && !s.state.install.gameReady);
+  // On Android the game is FAF's game app instead, which the player installs.
+  const gameApp = useGameAppStatus();
+  const android = runsOnAndroid();
+  const gameMissing = useAppStore(
+    (s) => !android && s.state.install.checked && !s.state.install.gameReady,
+  );
   const gamePending = useAppStore((s) => s.state.install.gamePending);
   const [remember, setRemember] = useState(generalPreferences.autoLogin ?? true);
   // What was pressed last, so Retry beside a failure does that again rather
@@ -214,6 +221,11 @@ export function LoginView() {
         {gameMissing && (
           <StatusNotice tone="info" className="login-offline-setup">
             {t(gamePending ? "auth.offlineSetupPending" : "auth.offlineSetupMissing")}
+          </StatusNotice>
+        )}
+        {gameApp && gameApp.state !== "ready" && (
+          <StatusNotice tone="info" className="login-offline-setup">
+            {t(gameAppStateKey(gameApp.state))} {t("gameApp.installHint")}
           </StatusNotice>
         )}
 
