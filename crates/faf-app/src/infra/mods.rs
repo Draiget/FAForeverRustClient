@@ -1099,8 +1099,36 @@ pub(crate) async fn list_installed_dir(dir: &Path) -> Result<Vec<InstalledMod>, 
         .filter_map(|entry| async move { entry })
         .collect()
         .await;
+    dedup_by_uid(&mut installed);
     installed.sort_by(|a, b| a.display_name.cmp(&b.display_name));
     Ok(installed)
+}
+
+/// One entry per mod uid, the shallowest folder first (issue 814).
+///
+/// The game activates mods by uid, so two folders carrying the same
+/// `mod_info.lua` are one mod to it, and listing both showed the player the
+/// same mod two or six times over, of which ticking one ticked them all. The
+/// reported case had a single folder in the mods directory: the copies were
+/// inside it, one level down, where the two-level walk finds them. The
+/// top-level folder is the one kept, as it is the one uninstalling removes,
+/// nested copies and all.
+fn dedup_by_uid(installed: &mut Vec<InstalledMod>) {
+    let depth = |m: &InstalledMod| m.folder_name.matches('/').count();
+    installed.sort_by(|a, b| {
+        a.uid
+            .cmp(&b.uid)
+            .then_with(|| depth(a).cmp(&depth(b)))
+            .then_with(|| a.folder_name.cmp(&b.folder_name))
+    });
+    let before = installed.len();
+    installed.dedup_by(|later, kept| later.uid == kept.uid);
+    if installed.len() < before {
+        tracing::warn!(
+            duplicates = before - installed.len(),
+            "the mods folder holds the same mod in more than one folder; listing each once"
+        );
+    }
 }
 
 /// Whether a path is a directory, following a link if it is one.
@@ -2576,6 +2604,31 @@ ui_only = true
             .find(|entry| entry.folder_name.ends_with("ui_variant"))
             .unwrap();
         assert_eq!(ui.mod_type, ModType::Ui);
+
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+    }
+
+    /// Issue 814: one folder in the mods directory, the same mod again inside
+    /// it, and the list showed it twice.
+    #[tokio::test]
+    async fn the_same_mod_in_two_folders_is_listed_once_from_the_outer_one() {
+        let dir = std::env::temp_dir().join(format!("forge-mods-dup-{}", std::process::id()));
+        let outer = dir.join("random_events");
+        let inner = outer.join("random_events");
+        tokio::fs::create_dir_all(&inner).await.unwrap();
+        tokio::fs::write(outer.join("mod_info.lua"), SAMPLE_MOD_INFO)
+            .await
+            .unwrap();
+        tokio::fs::write(inner.join("mod_info.lua"), SAMPLE_MOD_INFO)
+            .await
+            .unwrap();
+
+        let installed = list_installed_dir(&dir).await.expect("should list");
+        let folders: Vec<&str> = installed
+            .iter()
+            .map(|entry| entry.folder_name.as_str())
+            .collect();
+        assert_eq!(folders, ["random_events"]);
 
         let _ = tokio::fs::remove_dir_all(&dir).await;
     }
