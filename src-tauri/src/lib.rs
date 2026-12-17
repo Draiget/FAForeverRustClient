@@ -18,9 +18,12 @@ use std::sync::Arc;
 use faf_app::App;
 use tauri::Manager;
 
+#[cfg(target_os = "android")]
+mod android;
 mod commands;
 mod diagnostics;
 mod exit;
+mod game_app;
 mod navigation;
 mod notification_popup;
 mod picked_paths;
@@ -89,6 +92,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init());
+    // FAF's game app, the Android port of the game, which replays and
+    // offline games start in there (`game_app`).
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android::plugin());
     // Where the window was, how big, on which monitor, and whether it was
     // maximised. Restored on the next start, and it belongs here rather
     // than in the settings store: it is a property of the shell, not of the
@@ -216,6 +223,7 @@ pub fn run() {
                 commands::system_date_pattern,
                 commands::map_generator_automatic_instances,
                 commands::faf_debugger_version,
+                game_app::game_app_status,
                 commands::update_faf_debugger,
                 commands::report_webview_stall,
                 commands::report_event_cost,

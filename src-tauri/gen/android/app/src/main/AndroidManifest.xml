@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- FAF's game app (GameAppPlugin), which the player installs: Android 11
+         and later show this app another app's package, provider and
+         activities only when it is named here. -->
+    <queries>
+        <package android:name="io.github.m3rt1n99.fafre" />
+    </queries>
+
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

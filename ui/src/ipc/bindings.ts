@@ -3605,6 +3605,38 @@ export type Game = {
 	simMods: { [key in string]: string },
 };
 
+/**  Whether the client can start games in the game app, and if not, why. */
+export type GameAppState =
+/**  No app of the game app's package name is installed. */
+"missing" |
+/**
+ *  An app of that package name is installed, but it is not signed by a
+ *  certificate the client knows: it is never started.
+ */
+"unknownSigner" |
+/**  The game app, too old to take starts from the client. */
+"noContract" |
+/**  The game app, which does not accept this client's signature. */
+"refusesClient" |
+/**  The game app, ready to take the client's starts. */
+"ready";
+
+/**
+ *  FAF's game app on this device, as the Android client finds it: the
+ *  Android port of the game, which the player installs and the client starts
+ *  for replays and offline games. The desktop has none.
+ */
+export type GameAppStatus = {
+	state: GameAppState,
+	/**  The installed app's own version name; empty when none is installed. */
+	versionName: string,
+	/**
+	 *  Whether a game runs in it now, as far as it says; false when it says
+	 *  nothing.
+	 */
+	gameRunning: boolean,
+};
+
 export type GameCacheInfo = {
 	totalSizeBytes: number | null,
 	totalFiles: number,

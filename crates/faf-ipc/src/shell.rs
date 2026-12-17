@@ -77,6 +77,37 @@ pub struct WebviewEngine {
     pub webkit_version: Option<String>,
 }
 
+/// FAF's game app on this device, as the Android client finds it: the
+/// Android port of the game, which the player installs and the client starts
+/// for replays and offline games. The desktop has none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameAppStatus {
+    pub state: GameAppState,
+    /// The installed app's own version name; empty when none is installed.
+    pub version_name: String,
+    /// Whether a game runs in it now, as far as it says; false when it says
+    /// nothing.
+    pub game_running: bool,
+}
+
+/// Whether the client can start games in the game app, and if not, why.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum GameAppState {
+    /// No app of the game app's package name is installed.
+    Missing,
+    /// An app of that package name is installed, but it is not signed by a
+    /// certificate the client knows: it is never started.
+    UnknownSigner,
+    /// The game app, too old to take starts from the client.
+    NoContract,
+    /// The game app, which does not accept this client's signature.
+    RefusesClient,
+    /// The game app, ready to take the client's starts.
+    Ready,
+}
+
 /// One card of the desktop notification popup: bounded presentation data for
 /// an existing notification id. No actions or URLs.
 #[derive(Clone, Default, Serialize, Deserialize, Type)]
