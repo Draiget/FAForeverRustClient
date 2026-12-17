@@ -104,6 +104,9 @@ pub(crate) fn spawn(ctx: Arc<ServiceCtx>, sink: EventSink) {
                     if account.as_ref().is_none_or(CancellationToken::is_cancelled) {
                         account = Some(session.clone());
                         joined = None;
+                        // The launcher names a first `game.prefs` profile after
+                        // this account, and keeps the name after signing out.
+                        ctx.ports.process.set_player_login(view.username.clone());
                         let (lobby_ctx, lobby_out) = (ctx.clone(), scoped.clone());
                         tokio::spawn(async move {
                             services::lobby::reconnect(&lobby_ctx, &lobby_out).await;
