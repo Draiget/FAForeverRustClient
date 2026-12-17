@@ -181,7 +181,7 @@ const MAX_REPLAY_DOWNLOAD_REDIRECTS: usize = 5;
 
 /// The relationships a vault row needs to render: map, mod, the roster with
 /// avatars, the rating changes and the review summary.
-const VAULT_INCLUDE: &str = "mapVersion,mapVersion.map,featuredMod,playerStats.player,playerStats.player.avatarAssignments.avatar,playerStats.ratingChanges,reviewsSummary";
+const VAULT_INCLUDE: &str = "mapVersion,mapVersion.map,featuredMod,playerStats.player,playerStats.player.avatarAssignments.avatar,playerStats.ratingChanges,playerStats.ratingChanges.leaderboard,reviewsSummary";
 
 /// The largest page the API will actually give an ordinary client.
 ///
@@ -1421,6 +1421,7 @@ Content-Length: {}
                     game_version: None,
                     validity: String::new(),
                     victory_condition: String::new(),
+                    leaderboard: String::new(),
                 };
                 matched
             ],

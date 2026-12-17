@@ -213,6 +213,7 @@ fn vault_replay(map: &str, answer: Answer) -> VaultReplay {
         game_version: None,
         validity: String::new(),
         victory_condition: String::new(),
+        leaderboard: String::new(),
     }
 }
 

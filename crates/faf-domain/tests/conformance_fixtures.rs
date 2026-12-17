@@ -3367,6 +3367,7 @@ fn replay_lookups_kept_fixture() -> ReplayLookupsKeptFixture {
         game_version: None,
         validity: String::new(),
         victory_condition: String::new(),
+        leaderboard: String::new(),
     };
     let page: Vec<VaultReplay> = (1..=5).map(row).collect();
     // The page first, then batches the size the vault page asks in, past the
@@ -3848,6 +3849,7 @@ fn vault_replay(uid: i32) -> VaultReplay {
         game_version: None,
         validity: "VALID".into(),
         victory_condition: "DEMORALIZATION".into(),
+        leaderboard: String::new(),
     }
 }
 

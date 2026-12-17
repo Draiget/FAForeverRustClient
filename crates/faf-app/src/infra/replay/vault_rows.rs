@@ -265,6 +265,36 @@ fn resolve_teams(
     teams
 }
 
+/// The leaderboard the game was rated on, by technical name (see
+/// `VaultReplay::leaderboard`). Every journal of one game names the same
+/// board in practice; one that is not `global` wins over one that is, since
+/// it is the matchmaker board that has to be found.
+fn resolve_leaderboard(
+    relationships: &Value,
+    index: &HashMap<(String, String), &JsonApiResource>,
+) -> String {
+    let mut found = String::new();
+    let journals = rel_targets(relationships, "playerStats")
+        .into_iter()
+        .filter_map(|key| index.get(&key).copied())
+        .flat_map(|stat| rel_targets(&stat.relationships, "ratingChanges"))
+        .filter_map(|key| index.get(&key).copied());
+    for journal in journals {
+        let Some(board) = rel_target(&journal.relationships, "leaderboard")
+            .and_then(|key| index.get(&key).copied())
+            .and_then(|board| board.attributes.get("technicalName"))
+            .and_then(Value::as_str)
+        else {
+            continue;
+        };
+        if board != "global" {
+            return board.to_string();
+        }
+        found = board.to_string();
+    }
+    found
+}
+
 /// Match quality uses the same TrueSkill parameters as the Java client. The
 /// result is meaningful only for two competitive teams whose first rating
 /// journal contains both the mean and deviation.
@@ -547,6 +577,7 @@ pub(super) fn parse_vault_replays(doc: &JsonApiDoc) -> Vec<VaultReplay> {
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_string(),
+                leaderboard: resolve_leaderboard(&game.relationships, &index),
             })
         })
         .collect()
@@ -793,6 +824,57 @@ mod tests {
         assert_eq!(replay.average_rating, None);
         assert_eq!(replay.reviews_average, None);
         assert_eq!(replay.reviews_count, None);
+        assert_eq!(replay.leaderboard, "", "an unrated game names no board");
+    }
+
+    #[test]
+    fn the_leaderboard_is_read_from_the_rating_journals() {
+        let stat = |id: &str, journal: &str| {
+            json!({
+                "type": "gamePlayerStats",
+                "id": id,
+                "attributes": { "team": 2 },
+                "relationships": {
+                    "ratingChanges": { "data": [{ "type": "leaderboardRatingJournal", "id": journal }] }
+                }
+            })
+        };
+        let journal = |id: &str, board: &str| {
+            json!({
+                "type": "leaderboardRatingJournal",
+                "id": id,
+                "attributes": {},
+                "relationships": { "leaderboard": { "data": { "type": "leaderboard", "id": board } } }
+            })
+        };
+        let doc: JsonApiDoc = serde_json::from_value(json!({
+            "data": [{
+                "type": "game",
+                "id": "7",
+                "attributes": { "name": "Team Alice Vs Team Bob" },
+                "relationships": {
+                    "playerStats": { "data": [
+                        { "type": "gamePlayerStats", "id": "1" },
+                        { "type": "gamePlayerStats", "id": "2" }
+                    ] }
+                }
+            }],
+            "included": [
+                stat("1", "10"),
+                stat("2", "11"),
+                journal("10", "1"),
+                journal("11", "3"),
+                { "type": "leaderboard", "id": "1", "attributes": { "technicalName": "global" } },
+                { "type": "leaderboard", "id": "3", "attributes": { "technicalName": "tmm_2v2" } }
+            ]
+        }))
+        .unwrap();
+
+        let replays = parse_vault_replays(&doc);
+        assert_eq!(
+            replays[0].leaderboard, "tmm_2v2",
+            "a matchmaker board wins over global"
+        );
     }
 
     #[test]
