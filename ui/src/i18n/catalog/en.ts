@@ -783,6 +783,17 @@ export const en = {
   "settings.general.filterMemory.session": "Until the client closes",
   "settings.general.filterMemory.restart": "Also after a restart",
   "settings.general.filterMemory.hint": "For every list except the game list on the Play tab, which always keeps its filters.",
+  "settings.general.navigation.mouseButtons.label": "Mouse back and forward buttons",
+  "settings.general.navigation.mouseButtons.hint": "The side buttons on your mouse go back to where you were, and forward again.",
+  "settings.general.navigation.mouseGestures.label": "Right-click drag to go back",
+  "settings.general.navigation.mouseGestures.hint": "Hold the right mouse button and drag left to go back, or right to go forward.",
+  "settings.general.navigation.cycleTabs.label": "Ctrl+Tab switches tabs",
+  "settings.general.navigation.cycleTabs.hint": "Ctrl+Tab moves to the next tab, Ctrl+Shift+Tab to the one before.",
+  "settings.general.navigation.backKey.label": "Back key",
+  "settings.general.navigation.backKey.hint": "Goes back once nothing open is left for it to close. Alt+Left and Alt+Right always go back and forward.",
+  "settings.general.navigation.backKey.escape": "Escape",
+  "settings.general.navigation.backKey.backspace": "Backspace",
+  "settings.general.navigation.backKey.none": "None",
   "settings.general.language.label": "Language",
 
   // Matchmaker.

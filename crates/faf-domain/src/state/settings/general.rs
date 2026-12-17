@@ -45,6 +45,59 @@ pub struct GeneralPreferences {
     /// before it reads as on.
     #[serde(default = "default_true")]
     pub keep_running_during_game: bool,
+    /// Going back and forward between the places the client has shown
+    /// (issue 840). `default` so a settings file written before reads as the
+    /// defaults.
+    #[serde(default)]
+    pub navigation: NavigationPreferences,
+}
+
+/// How the player moves back and forward through the client (issue 840).
+///
+/// Every input is a switch of its own, because each of them is also
+/// something else somewhere: a mouse's side buttons can be bound by its
+/// driver, a right-button drag is where a context menu starts, and Escape
+/// closes things.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NavigationPreferences {
+    /// The mouse's back and forward side buttons.
+    #[serde(default = "default_true")]
+    pub mouse_buttons: bool,
+    /// Holding the right button and dragging left goes back, right forward.
+    #[serde(default = "default_true")]
+    pub mouse_gestures: bool,
+    /// Ctrl+Tab and Ctrl+Shift+Tab step through the tabs.
+    #[serde(default = "default_true")]
+    pub cycle_tabs: bool,
+    /// The key that goes back, when nothing open would take it first.
+    #[serde(default)]
+    pub back_key: NavigationBackKey,
+}
+
+impl Default for NavigationPreferences {
+    fn default() -> Self {
+        Self {
+            mouse_buttons: true,
+            mouse_gestures: true,
+            cycle_tabs: true,
+            back_key: NavigationBackKey::default(),
+        }
+    }
+}
+
+/// The key that goes back (issue 840).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum NavigationBackKey {
+    /// Escape, once no dialog, menu or field is left for it to close: the
+    /// maintainers' choice of default.
+    #[default]
+    Escape,
+    /// Backspace, outside a text field, as browsers used to.
+    Backspace,
+    /// No key; the mouse and Alt+Left still go back.
+    None,
 }
 
 /// How long a filter outlives the moment it was set (#447).
@@ -75,6 +128,7 @@ impl Default for GeneralPreferences {
             remember_typed_entries: false,
             filter_memory: FilterMemory::Session,
             keep_running_during_game: true,
+            navigation: NavigationPreferences::default(),
         }
     }
 }
@@ -87,6 +141,7 @@ preference_patch! {
         remember_typed_entries: bool,
         filter_memory: FilterMemory,
         keep_running_during_game: bool,
+        navigation: NavigationPreferences,
     }
 }
 
@@ -99,5 +154,18 @@ mod tests {
         // A settings file from before #447 has no answer and gets the default.
         let general: GeneralPreferences = serde_json::from_str(r#"{"startPage":"news"}"#).unwrap();
         assert_eq!(general.filter_memory, FilterMemory::Session);
+    }
+
+    #[test]
+    fn navigation_starts_with_every_input_on_and_escape_going_back() {
+        // A settings file from before issue 840, and one that names only part
+        // of the group, both read as the defaults where they are silent.
+        let general: GeneralPreferences = serde_json::from_str(r#"{"startPage":"news"}"#).unwrap();
+        assert_eq!(general.navigation, NavigationPreferences::default());
+        let partial: NavigationPreferences =
+            serde_json::from_str(r#"{"mouseGestures":false}"#).unwrap();
+        assert!(!partial.mouse_gestures);
+        assert!(partial.mouse_buttons && partial.cycle_tabs);
+        assert_eq!(partial.back_key, NavigationBackKey::Escape);
     }
 }

@@ -9581,6 +9581,7 @@ fn transition_cases() -> Vec<Case> {
                         remember_typed_entries: true,
                         filter_memory: FilterMemory::Restart,
                         keep_running_during_game: false,
+                        navigation: faf_domain::state::settings::NavigationPreferences::default(),
                     },
                 }
                 .into(),

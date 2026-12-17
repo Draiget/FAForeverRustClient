@@ -6555,6 +6555,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -69764,6 +69770,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70089,6 +70101,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70424,6 +70442,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70763,6 +70787,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71094,6 +71124,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71436,6 +71472,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71792,6 +71834,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72140,6 +72188,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72498,6 +72552,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72935,6 +72995,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73379,6 +73445,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73776,6 +73848,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74175,6 +74253,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74743,6 +74827,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -92292,6 +92382,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -92448,6 +92544,12 @@
                   "autoLogin": false,
                   "filterMemory": "restart",
                   "keepRunningDuringGame": false,
+                  "navigation": {
+                    "backKey": "escape",
+                    "cycleTabs": true,
+                    "mouseButtons": true,
+                    "mouseGestures": true
+                  },
                   "rememberTypedEntries": true,
                   "startPage": "play"
                 }
@@ -92640,6 +92742,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -92770,6 +92878,12 @@
                 "autoLogin": false,
                 "filterMemory": "restart",
                 "keepRunningDuringGame": false,
+                "navigation": {
+                  "backKey": "escape",
+                  "cycleTabs": true,
+                  "mouseButtons": true,
+                  "mouseGestures": true
+                },
                 "rememberTypedEntries": true,
                 "startPage": "play"
               }
@@ -93026,6 +93140,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93432,6 +93552,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93804,6 +93930,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94155,6 +94287,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94492,6 +94630,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94855,6 +94999,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95211,6 +95361,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95556,6 +95712,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95903,6 +96065,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -96226,6 +96394,12 @@
                     "autoLogin": true,
                     "filterMemory": "session",
                     "keepRunningDuringGame": true,
+                    "navigation": {
+                      "backKey": "escape",
+                      "cycleTabs": true,
+                      "mouseButtons": true,
+                      "mouseGestures": true
+                    },
                     "rememberTypedEntries": false,
                     "startPage": "news"
                   },
@@ -96538,6 +96712,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -96848,6 +97028,12 @@
                   "autoLogin": true,
                   "filterMemory": "session",
                   "keepRunningDuringGame": true,
+                  "navigation": {
+                    "backKey": "escape",
+                    "cycleTabs": true,
+                    "mouseButtons": true,
+                    "mouseGestures": true
+                  },
                   "rememberTypedEntries": false,
                   "startPage": "news"
                 },
@@ -139512,6 +139698,12 @@
         "autoLogin": true,
         "filterMemory": "session",
         "keepRunningDuringGame": true,
+        "navigation": {
+          "backKey": "escape",
+          "cycleTabs": true,
+          "mouseButtons": true,
+          "mouseGestures": true
+        },
         "rememberTypedEntries": false,
         "startPage": "news"
       },

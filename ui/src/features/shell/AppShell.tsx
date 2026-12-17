@@ -10,6 +10,7 @@ import { findPlayer } from "../../store/reducer";
 import { useAppStore } from "../../store/store";
 import { ProfileAvatar } from "../../shared/components/ProfileAvatar";
 import { TabBar } from "../nav/TabBar";
+import { useNavigationInput } from "../nav/useNavigationInput";
 import { openTabForMode, TABS } from "../nav/tabs";
 import { ClientStatusBar } from "../status/ClientStatusBar";
 import { InstallBanner } from "./InstallBanner";
@@ -68,6 +69,7 @@ export function AppShell() {
   const { t } = useTranslation();
   const [deferredUpdate, setDeferredUpdate] = useState<string | null>(null);
   const activeTab = useAppStore((s) => s.state.nav.activeTab);
+  useNavigationInput();
   const auth = useAppStore((s) => s.state.auth);
   const lobbyStatus = useAppStore((s) => s.state.lobby.status);
   // What the profile line says, from the lobby connection rather than the
