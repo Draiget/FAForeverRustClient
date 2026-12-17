@@ -653,6 +653,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   "chat.category.clan": "Клан",
   "chat.category.players": "Игроки",
   "chat.category.ircOnly": "Только IRC",
+  "chat.category.away": "Отошли",
   "chat.category.foes": "Враги",
   "chat.link.joinGame": "Войти в игру",
   "chat.link.watchLive": "Смотреть активную игру",

@@ -1563,6 +1563,14 @@ export type ChatUser = {
 	 *  instance per channel.
 	 */
 	elevation: string,
+	/**
+	 *  Marked away by the chat server, which on FAF means disconnected: the
+	 *  server keeps a player's seat in the channel after they leave (#743).
+	 *  Listed in a group of their own rather than not at all, as the Python
+	 *  client's "Away" does (issue 835); anything asking whether someone is
+	 *  actually here has to leave them out.
+	 */
+	away?: boolean,
 };
 
 /**

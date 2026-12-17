@@ -632,6 +632,7 @@ export const es: Partial<Record<MessageKey, Message>> = {
   "chat.category.clan": "Clan",
   "chat.category.players": "Jugadores",
   "chat.category.ircOnly": "Solo IRC",
+  "chat.category.away": "Ausentes",
   "chat.category.foes": "Enemigos",
   "chat.link.joinGame": "Unirse a la partida",
   "chat.link.watchLive": "Ver la retransmisión",

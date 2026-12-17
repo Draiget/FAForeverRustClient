@@ -9917,6 +9917,7 @@
               "payload": {
                 "channel": "#uef",
                 "user": {
+                  "away": false,
                   "elevation": "",
                   "name": "Ada"
                 }
@@ -9939,6 +9940,7 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Ada"
                   }
@@ -9977,6 +9979,7 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Zara"
                   }
@@ -10192,10 +10195,12 @@
                 "channel": "#uef",
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10219,10 +10224,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10260,10 +10267,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10320,10 +10329,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }

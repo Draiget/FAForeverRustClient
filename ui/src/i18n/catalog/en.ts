@@ -518,6 +518,7 @@ export const en = {
   "chat.category.clan": "Clan",
   "chat.category.players": "Players",
   "chat.category.ircOnly": "IRC only",
+  "chat.category.away": "Away",
   "chat.category.foes": "Foes",
   "chat.link.joinGame": "Join game",
   "chat.link.watchLive": "Watch live replay",

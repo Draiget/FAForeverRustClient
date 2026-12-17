@@ -34,7 +34,7 @@ function ContactsContent() {
   const { openPlayerMenu, playerMenu, playerMenuTarget } = usePlayerMenu({ onNavigate: closeContacts });
   const online = useMemo(() => new Set([
     ...social.players.map(player => nickKey(player.login)),
-    ...channels.flatMap(channel => channel.users.map(user => nickKey(user.name))),
+    ...channels.flatMap(channel => channel.users.filter(user => !user.away).map(user => nickKey(user.name))),
   ]), [social.players, channels]);
   const lists = useMemo(() => ({ friend: contactRows(social, "friend", online), foe: contactRows(social, "foe", online) }),
     [social, online]);

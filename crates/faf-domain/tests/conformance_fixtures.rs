@@ -4899,6 +4899,7 @@ fn cases() -> Vec<Case> {
                     user: ChatUser {
                         name: "Ada".into(),
                         elevation: String::new(),
+                        away: false,
                     },
                 }
                 .into(),

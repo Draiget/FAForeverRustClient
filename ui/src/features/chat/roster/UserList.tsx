@@ -51,6 +51,22 @@ import { RosterViewMenu } from "./RosterViewMenu";
 import { displayedRating } from "../../../shared/playerRatings";
 import { RecoverableImage } from "../../../shared/components/RecoverableImage";
 
+/**
+ * The away group is collapsed until opened (issue 835). `#aeolus` keeps
+ * thousands of disconnected players, and opening the chat should not start
+ * with a list ten times longer than the one it had. So that group alone is
+ * stored inverted, as a marker that it was opened: a stored preference that
+ * predates the group then means "collapsed" without being rewritten.
+ */
+const AWAY_SHOWN = "awayShown";
+
+export function collapsedCategories(stored: readonly string[]): Set<string> {
+  const collapsed = new Set(stored);
+  if (collapsed.delete(AWAY_SHOWN)) collapsed.delete("away");
+  else collapsed.add("away");
+  return collapsed;
+}
+
 interface Props {
   users: ChatUser[];
   self: string;
@@ -137,7 +153,7 @@ export const UserList = memo(function UserList({
   // list is remounted on every tab switch, so local state would forget the
   // choice constantly. The Java client persists it too.
   const hidden = useMemo(
-    () => new Set(preferences.hiddenRosterCategories),
+    () => collapsedCategories(preferences.hiddenRosterCategories),
     [preferences.hiddenRosterCategories],
   );
 
@@ -146,14 +162,15 @@ export const UserList = memo(function UserList({
   // when two headers were clicked inside one round trip.
   const toggleCategory = useCallback(
     (category: UserCategory) => {
-      const hiddenNow = useAppStore
-        .getState()
-        .state.settings.chat.hiddenRosterCategories.includes(category);
+      const stored = useAppStore.getState().state.settings.chat.hiddenRosterCategories;
+      const hiddenNow = collapsedCategories(stored).has(category);
+      // The away group is stored inverted: see `collapsedCategories`.
+      const value = category === "away" ? AWAY_SHOWN : category;
       ipc.send({
         kind: "Settings",
         command: {
           type: "setListMember",
-          payload: { list: "hiddenRosterCategories", value: category, member: !hiddenNow },
+          payload: { list: "hiddenRosterCategories", value, member: category === "away" ? hiddenNow : !hiddenNow },
         },
       });
     },
