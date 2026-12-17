@@ -1,0 +1,1 @@
+- On Android, Watch and Play offline start FAF's game app once you have installed it, and Settings shows whether the client found it.
