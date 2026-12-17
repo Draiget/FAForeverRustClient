@@ -1866,7 +1866,7 @@ export const de: Partial<Record<MessageKey, Message>> = {
   "settings.connectivityCheck.javaRuntime.missing": "{path} konnte nicht ausgeführt werden: {reason}. Ohne sie startet der Java-Adapter nicht.",
   "settings.connectivityCheck.javaAdapter.title": "Java-Adapter",
   "settings.connectivityCheck.javaAdapter.found": "Gefunden unter {path}.",
-  "settings.connectivityCheck.javaAdapter.missing": "faf-ice-adapter.jar wurde nicht gefunden. Eine Neuinstallation des Clients stellt sie wieder her.",
+  "settings.connectivityCheck.javaAdapter.missing": "Der Java-ICE-Adapter wurde noch nicht heruntergeladen. Der Client holt die neueste Version von FAForever selbst, beim Start oder wenn du einem Spiel beitrittst; bleibt dieser Hinweis, prüfe deine Internetverbindung.",
   "settings.connectivityCheck.pioneer.title": "Pioneer-Adapter",
   "settings.connectivityCheck.pioneer.found": "Gefunden unter {path}.",
   "settings.connectivityCheck.pioneer.missingRequired": "Nicht gefunden, obwohl eine Auswahl oben ihn startet. Installiere den Client neu oder wähle Java.",

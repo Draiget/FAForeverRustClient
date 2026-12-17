@@ -94,6 +94,7 @@ pub mod guides;
 mod history_cache;
 pub(crate) mod http;
 pub mod ice_java;
+pub mod ice_java_release;
 pub mod ice_pioneer;
 pub mod ice_select;
 mod interrupted_work;

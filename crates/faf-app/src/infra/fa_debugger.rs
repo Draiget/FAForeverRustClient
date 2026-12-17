@@ -206,7 +206,7 @@ fn download_url(release: &Release) -> Result<String, String> {
 }
 
 /// A tag that can only ever be one path segment: `v1.25`, never `../x`.
-fn is_plain_tag(tag: &str) -> bool {
+pub(crate) fn is_plain_tag(tag: &str) -> bool {
     !tag.is_empty()
         && tag.len() <= 64
         && tag != "."

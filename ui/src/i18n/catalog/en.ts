@@ -2183,7 +2183,7 @@ export const en = {
   "settings.connectivityCheck.javaRuntime.missing": "Could not run {path}: {reason}. The Java adapter cannot start without it.",
   "settings.connectivityCheck.javaAdapter.title": "Java adapter",
   "settings.connectivityCheck.javaAdapter.found": "Found at {path}.",
-  "settings.connectivityCheck.javaAdapter.missing": "faf-ice-adapter.jar was not found. Reinstalling the client restores it.",
+  "settings.connectivityCheck.javaAdapter.missing": "The Java ICE adapter has not been downloaded yet. The client fetches the newest release from FAForever by itself, at startup or when you join a game; check your internet connection if this stays.",
   "settings.connectivityCheck.pioneer.title": "Pioneer adapter",
   "settings.connectivityCheck.pioneer.found": "Found at {path}.",
   "settings.connectivityCheck.pioneer.missingRequired": "Not found, and a choice above starts it. Reinstall the client, or choose Java.",

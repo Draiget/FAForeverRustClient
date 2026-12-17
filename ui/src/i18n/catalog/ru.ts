@@ -1751,7 +1751,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   "settings.connectivityCheck.javaRuntime.missing": "Не удалось запустить {path}: {reason}. Без неё адаптер Java не запустится.",
   "settings.connectivityCheck.javaAdapter.title": "Адаптер Java",
   "settings.connectivityCheck.javaAdapter.found": "Найден по пути {path}.",
-  "settings.connectivityCheck.javaAdapter.missing": "faf-ice-adapter.jar не найден. Переустановка клиента его восстановит.",
+  "settings.connectivityCheck.javaAdapter.missing": "Java ICE-адаптер ещё не загружен. Клиент сам скачивает последнюю версию от FAForever при запуске или когда вы присоединяетесь к игре; если это сообщение не исчезает, проверьте подключение к интернету.",
   "settings.connectivityCheck.pioneer.title": "Адаптер Pioneer",
   "settings.connectivityCheck.pioneer.found": "Найден по пути {path}.",
   "settings.connectivityCheck.pioneer.missingRequired": "Не найден, хотя один из выборов выше его запускает. Переустановите клиент или выберите Java.",

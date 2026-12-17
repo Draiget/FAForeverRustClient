@@ -77,9 +77,10 @@ Env toggles for local dev:
 - `FAF_UID_PATH`: optional path override for the `faf-uid` executable. `pnpm run tauri …`
   prepares the official helper in `natives/` automatically (<https://github.com/FAForever/uid/releases>);
   `FAF_UID_VERSION` can select a different release.
-- `FAF_ICE_ADAPTER_JAR`: override the checksum-verified Java ICE adapter bundled by `pnpm tauri`
+- `FAF_ICE_ADAPTER_JAR`: run this jar instead of the Java ICE adapter the client downloads itself
+  (the newest [FAForever/java-ice-adapter](https://github.com/FAForever/java-ice-adapter) release,
+  checked against the SHA-256 GitHub publishes for it, kept in the client's data folder under `ice_adapter/`)
 - `FAF_JAVA_PATH`: override the Java 25+ executable. The client otherwise checks a bundled runtime, the official FAF Client installation, `JAVA_HOME`, then `PATH`.
-- `FAF_ICE_ADAPTER_VERSION` and `FAF_ICE_ADAPTER_SHA256`: override the pinned official adapter release together
 - `FAF_ICE_ADAPTER_PATH`: optional path override for the bundled `faf-pioneer`
 - `FAF_GAME_PATH`: path to `ForgedAlliance.exe` (its folder must hold `init_<mod>.lua`)
 - `FAF_CLIENT_VERSION`: client version reported to the lobby (defaults to the crate version)
