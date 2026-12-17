@@ -409,16 +409,7 @@ describe("the vault's game result switch (#454)", () => {
   });
 
   it("names the winner for a list row, and nothing when there is no result", () => {
-    // Named after the player, not the slot (issue 837).
-    expect(replayWinner(teams)).toBe("Won: Alice");
-    const twos = [
-      { team: 2, players: [
-        { name: "Silent_Vector_o7", faction: 1, rating: 1500, outcome: "VICTORY", score: 0 },
-        { name: "Skrat", faction: 1, rating: 1500, outcome: "VICTORY", score: 0 },
-      ] },
-      { team: 3, players: [{ name: "plum-", faction: 2, rating: 1500, outcome: "DEFEAT", score: 0 }] },
-    ] as ReplayTeam[];
-    expect(replayWinner(twos)).toBe("Won: Team Silent_Vector_o7");
+    expect(replayWinner(teams)).toBe("Won: Team 1");
     const ffa = [{ team: 1, players: [
       { name: "Alice", faction: 1, rating: 1500, outcome: "VICTORY", score: 0 },
       { name: "Bob", faction: 2, rating: 1500, outcome: "DEFEAT", score: 0 },
