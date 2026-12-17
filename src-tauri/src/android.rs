@@ -1,10 +1,9 @@
-//! What the Android client needs from its own Kotlin in `gen/android`: FAF's
-//! game app, through `GameAppPlugin`. The logic is in [`crate::game_app`],
+//! What the Android client needs from its own Kotlin in `gen/android`: the
+//! engine app, through `GameAppPlugin`. The logic is in [`crate::game_app`],
 //! built on every platform; this is the Kotlin call alone.
 
 use std::sync::Arc;
 
-use faf_ipc::shell::GameAppStatus;
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
 use tauri::{Manager, Wry};
 
@@ -28,13 +27,13 @@ impl KotlinCalls for GameAppKotlin {
     }
 }
 
-/// The game app's launcher, kept so that Settings asks the same Kotlin the
+/// The engine app's launcher, kept so that Settings asks the same Kotlin the
 /// launches go through.
 struct GameApp(Arc<GameAppLauncher<GameAppKotlin>>);
 
 /// The Tauri plugin that registers `GameAppPlugin` and hands the launcher to
 /// `faf_app`, which from then on starts replays and offline games in the
-/// game app.
+/// engine app.
 pub(crate) fn plugin() -> TauriPlugin<Wry> {
     Builder::new("android-game-app")
         .setup(|app, api| {
@@ -51,11 +50,11 @@ pub(crate) fn plugin() -> TauriPlugin<Wry> {
         .build()
 }
 
-/// The game app's status, for [`crate::game_app::game_app_status`].
-pub(crate) async fn game_app_status(app: &tauri::AppHandle) -> Result<GameAppStatus, String> {
-    let launcher = app
-        .try_state::<GameApp>()
+/// The engine app's launcher, for the commands in [`crate::game_app`].
+pub(crate) fn launcher(
+    app: &tauri::AppHandle,
+) -> Result<Arc<GameAppLauncher<GameAppKotlin>>, String> {
+    app.try_state::<GameApp>()
         .map(|game_app| game_app.0.clone())
-        .ok_or_else(|| "the game app's plugin is not loaded".to_owned())?;
-    launcher.status().await
+        .ok_or_else(|| "the engine app's plugin is not loaded".to_owned())
 }

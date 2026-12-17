@@ -1,5 +1,6 @@
-//! FAF's game app, the Android port of the game: the client finds it and
-//! starts replays and offline games in it, through the app's own Kotlin
+//! The engine app, an Android port of the game that the player installs and
+//! chooses in Settings at their own risk: the client starts replays and
+//! offline games in it, through the app's own Kotlin
 //! (`gen/android/.../GameAppPlugin.kt`).
 //!
 //! Everything but the Kotlin call itself is here and built on every
@@ -15,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use faf_app::ports::game_app::{GameAppLaunch, GameAppPort, GameAppStart};
-use faf_ipc::shell::{GameAppState, GameAppStatus};
+use faf_ipc::shell::{GameAppCandidate, GameAppState, GameAppStatus};
 use serde::{Deserialize, Serialize};
 
 /// Android's `Activity.RESULT_FIRST_USER`: the game app did not start a
@@ -43,12 +44,15 @@ pub(crate) trait KotlinCalls: Send + Sync + 'static {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 struct RawStatus {
+    chosen: bool,
+    package_name: String,
     installed: bool,
-    /// Signed by one of the certificates the Kotlin pins.
+    label: String,
+    /// Signed as it was when the player chose it.
     signer_known: bool,
     version_name: String,
-    /// `open`, `refused` or `none`; asked only of a game app whose signer is
-    /// known.
+    /// `open`, `refused` or `none`; asked only of an app still signed as it
+    /// was when chosen.
     contract: String,
     game_running: bool,
 }
@@ -56,11 +60,13 @@ struct RawStatus {
 /// What `GameAppPlugin.status` answered, as the page shows it.
 pub(crate) fn status_from(raw: serde_json::Value) -> Result<GameAppStatus, String> {
     let raw: RawStatus = serde_json::from_value(raw)
-        .map_err(|error| format!("the game app's status could not be read: {error}"))?;
-    let state = if !raw.installed {
+        .map_err(|error| format!("the engine app's status could not be read: {error}"))?;
+    let state = if !raw.chosen {
+        GameAppState::NotChosen
+    } else if !raw.installed {
         GameAppState::Missing
     } else if !raw.signer_known {
-        GameAppState::UnknownSigner
+        GameAppState::SignerChanged
     } else {
         match raw.contract.as_str() {
             "open" => GameAppState::Ready,
@@ -68,9 +74,16 @@ pub(crate) fn status_from(raw: serde_json::Value) -> Result<GameAppStatus, Strin
             _ => GameAppState::NoContract,
         }
     };
+    let installed = raw.chosen && raw.installed;
     Ok(GameAppStatus {
         state,
-        version_name: if raw.installed {
+        package_name: if raw.chosen {
+            raw.package_name
+        } else {
+            String::new()
+        },
+        label: if installed { raw.label } else { String::new() },
+        version_name: if installed {
             raw.version_name
         } else {
             String::new()
@@ -79,23 +92,55 @@ pub(crate) fn status_from(raw: serde_json::Value) -> Result<GameAppStatus, Strin
     })
 }
 
-/// Why a start cannot be handed to the game app as it is now.
-pub(crate) fn refusal_before_start(status: &GameAppStatus) -> Option<&'static str> {
+/// Why `launch` cannot be handed to the engine app as it is now. An offline
+/// game is the app's own start screen and needs only the app the player
+/// chose; a replay needs the launcher contract and the app's yes.
+pub(crate) fn refusal_before_start(
+    status: &GameAppStatus,
+    launch: &GameAppLaunch,
+) -> Option<&'static str> {
+    let replay = matches!(launch, GameAppLaunch::Replay(_));
     match status.state {
-        GameAppState::Missing => Some("FAF's game app is not installed"),
-        GameAppState::UnknownSigner => Some(
-            "the app installed under the game app's name is not signed by the game app's \
-             publisher, so the client does not start it",
+        GameAppState::NotChosen => {
+            Some("no engine app is chosen: choose the one you installed in Settings")
+        }
+        GameAppState::Missing => Some("the engine app chosen in Settings is no longer installed"),
+        GameAppState::SignerChanged => Some(
+            "the engine app chosen in Settings is now signed by someone else, so the client \
+             does not start it: choose it again in Settings if you trust it",
         ),
-        GameAppState::NoContract => {
-            Some("FAF's game app is too old to start games from the client")
+        GameAppState::NoContract if replay => {
+            Some("the chosen engine app takes no replays from another app")
         }
-        GameAppState::RefusesClient => Some("FAF's game app does not accept this client"),
-        GameAppState::Ready if status.game_running => {
-            Some("a game is already running in FAF's game app")
+        GameAppState::RefusesClient if replay => {
+            Some("the chosen engine app does not take replays from this client")
         }
-        GameAppState::Ready => None,
+        GameAppState::Ready if replay && status.game_running => {
+            Some("a game is already running in the engine app")
+        }
+        GameAppState::NoContract | GameAppState::RefusesClient | GameAppState::Ready => None,
     }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RawEngines {
+    apps: Vec<GameAppCandidate>,
+}
+
+/// What `GameAppPlugin.engines` answered: the known engine apps first, then
+/// the ones with the launcher contract, then the rest by name.
+pub(crate) fn candidates_from(raw: serde_json::Value) -> Result<Vec<GameAppCandidate>, String> {
+    let raw: RawEngines = serde_json::from_value(raw)
+        .map_err(|error| format!("the installed apps could not be read: {error}"))?;
+    let mut apps = raw.apps;
+    apps.sort_by(|a, b| {
+        b.known
+            .cmp(&a.known)
+            .then(b.contract.cmp(&a.contract))
+            .then_with(|| a.label.to_lowercase().cmp(&b.label.to_lowercase()))
+    });
+    Ok(apps)
 }
 
 /// What `GameAppPlugin.play` takes: one start's extras, and nothing the
@@ -143,14 +188,14 @@ pub(crate) fn end_from(raw: serde_json::Value) -> Result<(), String> {
     let failure = raw.failure.unwrap_or_default();
     let message = raw.message.unwrap_or_default();
     Err(match (failure.trim(), message.trim()) {
-        ("", "") => "FAF's game app did not start it".to_owned(),
-        (failure, "") => format!("FAF's game app did not start it ({failure})"),
-        ("", message) => format!("FAF's game app did not start it: {message}"),
-        (failure, message) => format!("FAF's game app did not start it: {message} ({failure})"),
+        ("", "") => "the engine app did not start it".to_owned(),
+        (failure, "") => format!("the engine app did not start it ({failure})"),
+        ("", message) => format!("the engine app did not start it: {message}"),
+        (failure, message) => format!("the engine app did not start it: {message} ({failure})"),
     })
 }
 
-/// The game app as `faf_app` starts replays and offline games in it.
+/// The engine app as `faf_app` starts replays and offline games in it.
 pub(crate) struct GameAppLauncher<C: KotlinCalls> {
     calls: Arc<C>,
     /// Where a replay waits for the game app to read it: a folder of the
@@ -177,7 +222,34 @@ impl<C: KotlinCalls> GameAppLauncher<C> {
         let raw = self
             .call("status", serde_json::Value::Null)
             .await
-            .map_err(|error| format!("could not ask FAF's game app: {error}"))?;
+            .map_err(|error| format!("could not ask the engine app: {error}"))?;
+        status_from(raw)
+    }
+
+    /// The installed apps the player can choose as the engine app.
+    pub(crate) async fn candidates(&self) -> Result<Vec<GameAppCandidate>, String> {
+        let raw = self
+            .call("engines", serde_json::Value::Null)
+            .await
+            .map_err(|error| format!("could not list the installed apps: {error}"))?;
+        candidates_from(raw)
+    }
+
+    /// Make `package_name` the engine app, as it is signed now.
+    pub(crate) async fn choose(&self, package_name: String) -> Result<GameAppStatus, String> {
+        let raw = self
+            .call("choose", serde_json::json!({ "packageName": package_name }))
+            .await
+            .map_err(|error| format!("could not choose the engine app: {error}"))?;
+        status_from(raw)
+    }
+
+    /// Choose no engine app any more.
+    pub(crate) async fn forget(&self) -> Result<GameAppStatus, String> {
+        let raw = self
+            .call("forget", serde_json::Value::Null)
+            .await
+            .map_err(|error| format!("could not forget the engine app: {error}"))?;
         status_from(raw)
     }
 
@@ -194,7 +266,10 @@ impl<C: KotlinCalls> GameAppLauncher<C> {
 
     /// The body of [`GameAppPort::start`].
     ///
-    /// The start is the game app's once its game process runs, which its
+    /// An offline game is the engine app's own start screen, where the player
+    /// sets the skirmish up: opened, and the client's part is done.
+    ///
+    /// A replay is the engine app's once its game process runs, which its
     /// status says, or once it answered, which it does at once when it
     /// refuses. Its game's end is not waited for: the answer that brings it
     /// is only logged.
@@ -202,15 +277,22 @@ impl<C: KotlinCalls> GameAppLauncher<C> {
         // The port's caller checked it already (`start_checked`); a second
         // look costs nothing and keeps this the last gate in Rust.
         start.check().map_err(|refused| {
-            format!("the client does not start this in the game app: {refused}")
+            format!("the client does not start this in the engine app: {refused}")
         })?;
-        if let Some(refusal) = refusal_before_start(&self.status().await?) {
+        if let Some(refusal) = refusal_before_start(&self.status().await?, &start.launch) {
             return Err(refusal.to_owned());
         }
         let replay_path = match &start.launch {
-            GameAppLaunch::Replay(replay) => Some(self.hand_over(replay).await?),
-            GameAppLaunch::Offline => None,
+            GameAppLaunch::Replay(replay) => self.hand_over(replay).await?,
+            GameAppLaunch::Offline => {
+                return self
+                    .call("open", serde_json::Value::Null)
+                    .await
+                    .map(|_| ())
+                    .map_err(|error| format!("could not open the engine app: {error}"));
+            }
         };
+        let replay_path = Some(replay_path);
         let args = serde_json::to_value(play_args(start, replay_path))
             .map_err(|error| format!("could not write the start: {error}"))?;
         let calls = self.calls.clone();
@@ -222,8 +304,8 @@ impl<C: KotlinCalls> GameAppLauncher<C> {
                     // Refused, or over before its game was seen running.
                     return match answered {
                         Ok(Ok(raw)) => end_from(raw),
-                        Ok(Err(error)) => Err(format!("could not start FAF's game app: {error}")),
-                        Err(_) => Err("the start in FAF's game app stopped".to_owned()),
+                        Ok(Err(error)) => Err(format!("could not start the engine app: {error}")),
+                        Err(_) => Err("the start in the engine app stopped".to_owned()),
                     };
                 }
                 () = tokio::time::sleep(TAKEOVER_POLL) => {
@@ -232,11 +314,11 @@ impl<C: KotlinCalls> GameAppLauncher<C> {
                         tokio::spawn(async move {
                             match answer.await {
                                 Ok(Ok(raw)) => match end_from(raw) {
-                                    Ok(()) => tracing::info!("the game app's game ended"),
-                                    Err(reason) => tracing::warn!(%reason, "the game app gave a start up"),
+                                    Ok(()) => tracing::info!("the engine app's game ended"),
+                                    Err(reason) => tracing::warn!(%reason, "the engine app gave a start up"),
                                 },
-                                Ok(Err(reason)) => tracing::warn!(%reason, "the game app's start failed"),
-                                Err(_) => tracing::warn!("the game app's start stopped"),
+                                Ok(Err(reason)) => tracing::warn!(%reason, "the engine app's start failed"),
+                                Err(_) => tracing::warn!("the engine app's start stopped"),
                             }
                         });
                         return Ok(());
@@ -284,7 +366,7 @@ impl<C: KotlinCalls> GameAppPort for GameAppLauncher<C> {
     }
 }
 
-/// FAF's game app on this device, for Settings and the banner: `None` on
+/// The engine app on this device, for Settings and the banner: `None` on
 /// the desktop, which has none.
 #[tauri::command]
 pub(crate) async fn game_app_status(
@@ -292,7 +374,61 @@ pub(crate) async fn game_app_status(
 ) -> Result<Option<GameAppStatus>, String> {
     #[cfg(target_os = "android")]
     {
-        crate::android::game_app_status(&app).await.map(Some)
+        crate::android::launcher(&app)?.status().await.map(Some)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(None)
+    }
+}
+
+/// The installed apps the player can choose as the engine app: none on the
+/// desktop.
+#[tauri::command]
+pub(crate) async fn game_app_candidates(
+    app: tauri::AppHandle,
+) -> Result<Vec<GameAppCandidate>, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::launcher(&app)?.candidates().await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(Vec::new())
+    }
+}
+
+/// Make `package_name` the engine app. The page has shown the player, before
+/// this, that the client cannot vouch for it.
+#[tauri::command]
+pub(crate) async fn choose_game_app(
+    app: tauri::AppHandle,
+    package_name: String,
+) -> Result<Option<GameAppStatus>, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::launcher(&app)?
+            .choose(package_name)
+            .await
+            .map(Some)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, package_name);
+        Ok(None)
+    }
+}
+
+/// Choose no engine app any more.
+#[tauri::command]
+pub(crate) async fn forget_game_app(
+    app: tauri::AppHandle,
+) -> Result<Option<GameAppStatus>, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::launcher(&app)?.forget().await.map(Some)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -307,51 +443,111 @@ mod tests {
     use serde_json::json;
     use std::sync::Mutex;
 
+    /// A chosen, installed app still signed as when chosen, with `contract`.
+    fn chosen(contract: &str) -> serde_json::Value {
+        json!({
+            "chosen": true, "packageName": "io.example.engine", "installed": true,
+            "label": "Engine", "signerKnown": true, "contract": contract,
+            "versionName": "0.17.1",
+        })
+    }
+
     #[test]
-    fn the_status_says_why_a_game_app_is_not_started() {
+    fn the_status_says_why_an_engine_app_is_not_started() {
         let status = |raw| status_from(raw).unwrap();
         assert_eq!(
-            status(json!({ "installed": false })).state,
+            status(json!({ "chosen": false, "packageName": "x", "label": "x" })),
+            GameAppStatus {
+                state: GameAppState::NotChosen,
+                package_name: String::new(),
+                label: String::new(),
+                version_name: String::new(),
+                game_running: false,
+            }
+        );
+        assert_eq!(
+            status(json!({ "chosen": true, "packageName": "x", "installed": false })).state,
             GameAppState::Missing
         );
         assert_eq!(
-            status(json!({ "installed": true, "signerKnown": false, "contract": "open" })).state,
-            GameAppState::UnknownSigner
+            status(json!({
+                "chosen": true, "installed": true, "signerKnown": false, "contract": "open",
+            }))
+            .state,
+            GameAppState::SignerChanged
         );
+        assert_eq!(status(chosen("none")).state, GameAppState::NoContract);
+        assert_eq!(status(chosen("refused")).state, GameAppState::RefusesClient);
+        let mut running = chosen("open");
+        running["gameRunning"] = json!(true);
         assert_eq!(
-            status(json!({ "installed": true, "signerKnown": true, "contract": "none" })).state,
-            GameAppState::NoContract
-        );
-        assert_eq!(
-            status(json!({ "installed": true, "signerKnown": true, "contract": "refused" })).state,
-            GameAppState::RefusesClient
-        );
-        let ready = status(json!({
-            "installed": true, "signerKnown": true, "contract": "open",
-            "versionName": "0.17.1", "gameRunning": true,
-        }));
-        assert_eq!(
-            ready,
+            status(running),
             GameAppStatus {
                 state: GameAppState::Ready,
+                package_name: "io.example.engine".into(),
+                label: "Engine".into(),
                 version_name: "0.17.1".into(),
                 game_running: true,
             }
         );
-        assert_eq!(
-            refusal_before_start(&ready),
-            Some("a game is already running in FAF's game app")
-        );
     }
 
     #[test]
-    fn an_app_of_an_unknown_signer_never_reads_as_running_a_game() {
+    fn an_offline_game_needs_only_the_chosen_app_and_a_replay_needs_its_yes() {
+        let offline = GameAppLaunch::Offline;
+        let replay = GameAppLaunch::Replay("r.scfareplay".into());
+        let refused = |raw, launch: &GameAppLaunch| {
+            refusal_before_start(&status_from(raw).unwrap(), launch).is_some()
+        };
+        for state in ["none", "refused", "open"] {
+            assert!(!refused(chosen(state), &offline), "{state}");
+        }
+        assert!(refused(chosen("none"), &replay));
+        assert!(refused(chosen("refused"), &replay));
+        assert!(!refused(chosen("open"), &replay));
+        let mut running = chosen("open");
+        running["gameRunning"] = json!(true);
+        assert!(refused(running, &replay));
+        for raw in [
+            json!({ "chosen": false }),
+            json!({ "chosen": true, "installed": false }),
+            json!({ "chosen": true, "installed": true, "signerKnown": false }),
+        ] {
+            assert!(refused(raw.clone(), &offline));
+            assert!(refused(raw, &replay));
+        }
+    }
+
+    #[test]
+    fn an_app_signed_otherwise_never_reads_as_running_a_game() {
         let status = status_from(json!({
-            "installed": true, "signerKnown": false, "contract": "open", "gameRunning": true,
+            "chosen": true, "installed": true, "signerKnown": false, "contract": "open",
+            "gameRunning": true,
         }))
         .unwrap();
         assert!(!status.game_running);
-        assert!(refusal_before_start(&status).is_some());
+    }
+
+    #[test]
+    fn the_known_engine_apps_come_first() {
+        let app = |name: &str, contract, known| {
+            json!({
+                "packageName": name, "label": name, "versionName": "1",
+                "contract": contract, "known": known,
+            })
+        };
+        let apps = candidates_from(json!({ "apps": [
+            app("b.browser", false, false),
+            app("a.engine", true, false),
+            app("dev.draiget.scfare", false, true),
+            app("A.calendar", false, false),
+        ] }))
+        .unwrap();
+        let names: Vec<_> = apps.iter().map(|app| app.package_name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["dev.draiget.scfare", "a.engine", "A.calendar", "b.browser"]
+        );
     }
 
     #[test]
@@ -362,11 +558,11 @@ mod tests {
             end_from(json!({
                 "resultCode": 1, "failure": "NO_MAP", "message": "FAF's map vault has no scmp_999",
             })),
-            Err("FAF's game app did not start it: FAF's map vault has no scmp_999 (NO_MAP)".into())
+            Err("the engine app did not start it: FAF's map vault has no scmp_999 (NO_MAP)".into())
         );
         assert_eq!(
             end_from(json!({ "resultCode": 1 })),
-            Err("FAF's game app did not start it".into())
+            Err("the engine app did not start it".into())
         );
     }
 
@@ -386,10 +582,24 @@ mod tests {
         );
     }
 
-    /// A Kotlin side that answers `status` with `status` and records `play`.
+    /// A Kotlin side that answers `status` with `status` and records `open`
+    /// and `play`.
     struct FakeKotlin {
         status: serde_json::Value,
-        plays: Mutex<Vec<serde_json::Value>>,
+        calls: Mutex<Vec<(&'static str, serde_json::Value)>>,
+    }
+
+    impl FakeKotlin {
+        fn new(status: serde_json::Value) -> Arc<Self> {
+            Arc::new(Self {
+                status,
+                calls: Mutex::default(),
+            })
+        }
+
+        fn starts(&self) -> Vec<(&'static str, serde_json::Value)> {
+            self.calls.lock().unwrap().clone()
+        }
     }
 
     impl KotlinCalls for FakeKotlin {
@@ -400,8 +610,12 @@ mod tests {
         ) -> Result<serde_json::Value, String> {
             match command {
                 "status" => Ok(self.status.clone()),
+                "open" => {
+                    self.calls.lock().unwrap().push((command, args));
+                    Ok(json!({ "resultCode": -1 }))
+                }
                 "play" => {
-                    self.plays.lock().unwrap().push(args);
+                    self.calls.lock().unwrap().push((command, args));
                     Ok(json!({ "resultCode": 1, "failure": "NO_SCFA" }))
                 }
                 other => Err(format!("no command {other}")),
@@ -409,44 +623,61 @@ mod tests {
         }
     }
 
+    fn launcher(kotlin: &Arc<FakeKotlin>) -> GameAppLauncher<FakeKotlin> {
+        GameAppLauncher::new(kotlin.clone(), std::env::temp_dir().join("unused"))
+    }
+
     #[tokio::test]
-    async fn nothing_is_played_in_an_app_of_an_unknown_signer() {
-        let kotlin = Arc::new(FakeKotlin {
-            status: json!({ "installed": true, "signerKnown": false, "contract": "open" }),
-            plays: Mutex::default(),
-        });
-        let launcher = GameAppLauncher::new(kotlin.clone(), std::env::temp_dir().join("unused"));
-        assert!(launcher.start(GameAppStart::offline()).await.is_err());
-        assert!(kotlin.plays.lock().unwrap().is_empty());
+    async fn nothing_is_started_in_an_app_signed_otherwise_than_when_chosen() {
+        let kotlin = FakeKotlin::new(json!({
+            "chosen": true, "installed": true, "signerKnown": false, "contract": "open",
+        }));
+        assert!(launcher(&kotlin)
+            .start(GameAppStart::offline())
+            .await
+            .is_err());
+        assert!(kotlin.starts().is_empty());
     }
 
     #[tokio::test]
     async fn a_lobby_switch_is_refused_before_the_kotlin_is_asked() {
-        let kotlin = Arc::new(FakeKotlin {
-            status: json!({ "installed": true, "signerKnown": true, "contract": "open" }),
-            plays: Mutex::default(),
-        });
-        let launcher = GameAppLauncher::new(kotlin.clone(), std::env::temp_dir().join("unused"));
+        let kotlin = FakeKotlin::new(chosen("open"));
         let mut start = GameAppStart::offline();
         start.arguments = vec!["/hostgame".into(), "udp".into()];
-        assert!(launcher.start(start).await.is_err());
-        assert!(kotlin.plays.lock().unwrap().is_empty());
+        assert!(launcher(&kotlin).start(start).await.is_err());
+        assert!(kotlin.starts().is_empty());
     }
 
     #[tokio::test]
-    async fn the_game_app_s_refusal_comes_back_as_the_launch_s_failure() {
-        let kotlin = Arc::new(FakeKotlin {
-            status: json!({ "installed": true, "signerKnown": true, "contract": "open" }),
-            plays: Mutex::default(),
-        });
-        let launcher = GameAppLauncher::new(kotlin.clone(), std::env::temp_dir().join("unused"));
+    async fn an_offline_game_opens_the_app_without_the_contract() {
+        let kotlin = FakeKotlin::new(chosen("none"));
         assert_eq!(
-            launcher.start(GameAppStart::offline()).await,
-            Err("FAF's game app did not start it (NO_SCFA)".into())
+            launcher(&kotlin).start(GameAppStart::offline()).await,
+            Ok(())
         );
+        assert_eq!(kotlin.starts(), [("open", serde_json::Value::Null)]);
+    }
+
+    #[tokio::test]
+    async fn the_engine_app_s_refusal_comes_back_as_the_replay_s_failure() {
+        let kotlin = FakeKotlin::new(chosen("open"));
+        let replay =
+            std::env::temp_dir().join(format!("engine-app-test-{}.scfareplay", std::process::id()));
+        std::fs::write(&replay, b"replay").unwrap();
+        let folder = std::env::temp_dir().join(format!("engine-app-test-{}", std::process::id()));
+        let launcher = GameAppLauncher::new(kotlin.clone(), folder.clone());
+        let started = launcher
+            .start(GameAppStart::replay(replay.clone(), Some(3841), None))
+            .await;
+        let _ = std::fs::remove_file(&replay);
+        let _ = std::fs::remove_dir_all(&folder);
         assert_eq!(
-            kotlin.plays.lock().unwrap().as_slice(),
-            [json!({ "gameVersion": null, "map": null, "arguments": [], "replayPath": null })]
+            started,
+            Err("the engine app did not start it (NO_SCFA)".into())
         );
+        let starts = kotlin.starts();
+        assert_eq!(starts.len(), 1);
+        assert_eq!(starts[0].0, "play");
+        assert_eq!(starts[0].1["gameVersion"], json!(3841));
     }
 }

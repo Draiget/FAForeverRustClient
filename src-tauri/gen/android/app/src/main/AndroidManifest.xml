@@ -2,11 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- FAF's game app (GameAppPlugin), which the player installs: Android 11
-         and later show this app another app's package, provider and
-         activities only when it is named here. -->
+    <!-- The engine app (GameAppPlugin), which the player installs and
+         chooses in Settings: Android 11 and later show this app another app's
+         package, provider and activities only when it matches this. Apps with
+         a start screen, so that the player can choose a fork under any
+         package name, and the known engine apps by name. No
+         QUERY_ALL_PACKAGES. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="io.github.m3rt1n99.fafre" />
+        <package android:name="dev.draiget.scfare" />
     </queries>
 
     <application

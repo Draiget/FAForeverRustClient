@@ -25,8 +25,8 @@ use specta::Types;
 use specta_typescript::Typescript;
 
 use shell::{
-    FrontendMessage, GameAppStatus, LogPreview, NotificationDisplay, NotificationPopupBatch,
-    PickRequest, VersionedSnapshot, WebviewEngine,
+    FrontendMessage, GameAppCandidate, GameAppStatus, LogPreview, NotificationDisplay,
+    NotificationPopupBatch, PickRequest, VersionedSnapshot, WebviewEngine,
 };
 
 pub const HEADER: &str = "\
@@ -60,6 +60,7 @@ pub fn typescript_bindings() -> Result<String, specta_typescript::Error> {
         .register::<LogPreview>()
         .register::<WebviewEngine>()
         .register::<GameAppStatus>()
+        .register::<GameAppCandidate>()
         .register::<NotificationPopupBatch>()
         .register::<NotificationDisplay>()
         .register::<PickRequest>()

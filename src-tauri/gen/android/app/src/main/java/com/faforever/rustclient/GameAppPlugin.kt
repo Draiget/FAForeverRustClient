@@ -2,7 +2,9 @@ package com.faforever.rustclient
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -13,40 +15,43 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import java.security.MessageDigest
 
-// FAF's game app, the Android port of the game (faf-re), which the player
-// installs: the client finds it by its package name and its signing
-// certificate, and starts replays and offline games in it, nothing else. It
-// never downloads or installs it. Its launcher contract is in faf-re's
-// android/README.md ("The launcher's contract"); the client's side of it is in
-// docs/notes/android-game-launch.md.
+// The engine app: an Android port of the game (faf-re, scfa-re or a fork of
+// them) that the player downloads and installs themselves, and then chooses in
+// Settings, at their own risk. The client never downloads or installs one, and
+// starts nothing in it but replays and offline games. The client's side of it
+// is in docs/notes/android-game-launch.md.
 //
-// - status: whether it is installed, signed by a certificate pinned here, and
-//   open to this client (its status provider answers a caller it allows);
-// - play: its exported `.action.PLAY`, for a result, with a token from the
-//   status provider for that one start, and only the extras of a replay or an
-//   offline game. The launcher's switches are checked here once more against
-//   the allowlist that `faf_app::ports::game_app` keeps: no /gpgnet,
-//   /hostgame or /joingame ever leaves the client.
-private const val GAME_PACKAGE = "io.github.m3rt1n99.fafre"
-private const val STATUS_AUTHORITY = "$GAME_PACKAGE.status"
-private const val ACTION_PLAY = "$GAME_PACKAGE.action.PLAY"
-private const val EXTRA = "$GAME_PACKAGE.extra."
+// - engines: the installed apps the player can choose from;
+// - choose / forget: the player's choice, with the SHA-256 of the chosen app's
+//   signing certificates at that moment (trust on first use): an app of that
+//   package signed by anything else later is reported and never started;
+// - status: the chosen app, whether it is still the one chosen, and whether
+//   it takes replays from this client (the launcher contract of faf-re's
+//   android/README.md, under the app's own package name);
+// - open: an offline game, which is the app's own start screen: the player
+//   sets the skirmish up in the game's menus;
+// - play: a replay, through the contract's `<package>.action.PLAY`, for a
+//   result, with a token from the app's status provider for that one start.
+//   The launcher's switches are checked here once more against the allowlist
+//   that `faf_app::ports::game_app` keeps: no /gpgnet, /hostgame or /joingame
+//   ever leaves the client.
+private const val PREFERENCES = "engine_app"
+private const val CHOSEN_PACKAGE = "package"
+private const val CHOSEN_SIGNERS = "signers"
 
-// The SHA-256 of each certificate whose game app the client starts, lower-case
-// hex. A package of this name signed by anything else is reported and never
-// started or asked anything.
-//
-// The one entry is the key that signs M3RT1N99's test builds of the game app
-// (faf-re releases android-v0.12.0 to android-v0.17.1). It stands in until
-// faf-re publishes official Android builds, whose certificate replaces it here:
-// that is the maintainers' decision, not this file's.
-private val GAME_SIGNERS = listOf(
-  "d6fc846e55052b8ac69985e5b0692a7a5756f9410533f2d0f3dbf6bfc7d3fe4a",
+// Engine apps the picker lists first. Being listed here trusts nothing: the
+// player chooses, and the certificate is the one their app has then.
+private val KNOWN_ENGINES = listOf(
+  // M3RT1N99's Android test builds of faf-re, which have the launcher contract.
+  "io.github.m3rt1n99.fafre",
+  // The Android app of upstream scfa-re (Draiget/scfa-re), start screen only.
+  "dev.draiget.scfare",
 )
 
 // A map folder name as the contract takes it (`ports::game_app::contract_map_name`).
@@ -67,67 +72,121 @@ class PlayArgs {
   var replayPath: String? = null
 }
 
+@InvokeArg
+class ChooseArgs {
+  var packageName: String = ""
+}
+
 @TauriPlugin
 class GameAppPlugin(private val activity: Activity) : Plugin(activity) {
-  // Whether the game app is there, whether its signer is one pinned above,
-  // whether it lets this client in, and whether a game runs in it now.
+  private val preferences = activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+
+  // The apps the player can choose from: every app with a start screen (the
+  // manifest's <queries> makes them visible), the known engine apps first,
+  // and whether each offers the launcher contract.
   @Command
-  fun status(invoke: Invoke) {
-    val status = JSObject()
-    val info = try {
-      activity.packageManager.getPackageInfo(GAME_PACKAGE, 0)
-    } catch (missing: PackageManager.NameNotFoundException) {
-      null
+  fun engines(invoke: Invoke) {
+    val manager = activity.packageManager
+    @Suppress("DEPRECATION")
+    val launchable = manager
+      .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+      .map { it.activityInfo.packageName }
+    val names = (KNOWN_ENGINES.filter { packageInfo(it) != null } + launchable)
+      .distinct()
+      .filter { it != activity.packageName }
+    val apps = JSArray()
+    for (name in names) {
+      val info = packageInfo(name) ?: continue
+      val app = JSObject()
+      app.put("packageName", name)
+      app.put("label", label(name))
+      app.put("versionName", info.versionName ?: "")
+      app.put("contract", offersContract(name))
+      app.put("known", name in KNOWN_ENGINES)
+      apps.put(app)
     }
-    status.put("installed", info != null)
-    if (info == null) {
-      invoke.resolve(status)
-      return
-    }
-    status.put("versionName", info.versionName ?: "")
-    val signerKnown = signedByKnownCertificate()
-    status.put("signerKnown", signerKnown)
-    // An app of another signer is asked nothing: its provider could answer
-    // whatever it likes.
-    if (!signerKnown) {
-      invoke.resolve(status)
-      return
-    }
-    // A game app from before the contract has no status provider.
-    if (activity.packageManager.resolveContentProvider(STATUS_AUTHORITY, 0) == null) {
-      status.put("contract", "none")
-      invoke.resolve(status)
-      return
-    }
-    // A caller it does not allow gets the columns and no row.
-    val gameRunning = gameRunning()
-    status.put("contract", if (gameRunning == null) "refused" else "open")
-    status.put("gameRunning", gameRunning == true)
-    invoke.resolve(status)
+    val answer = JSObject()
+    answer.put("apps", apps)
+    invoke.resolve(answer)
   }
 
-  // Start a replay or an offline game. The answer comes when the game ends or
-  // when the game app refuses the start (`played`).
+  // The player's choice. Settings has shown them, before this, that the
+  // client cannot vouch for the app and that they use it at their own risk.
+  @Command
+  fun choose(invoke: Invoke) {
+    val name = invoke.parseArgs(ChooseArgs::class.java).packageName
+    if (name == activity.packageName || packageInfo(name) == null) {
+      invoke.reject("no app $name is installed")
+      return
+    }
+    val signers = signers(name)
+    if (signers == null || signers.digests.isEmpty()) {
+      invoke.reject("the signing certificate of $name cannot be read")
+      return
+    }
+    preferences.edit()
+      .putString(CHOSEN_PACKAGE, name)
+      .putString(CHOSEN_SIGNERS, signers.digests.sorted().joinToString(","))
+      .apply()
+    invoke.resolve(statusOf())
+  }
+
+  @Command
+  fun forget(invoke: Invoke) {
+    preferences.edit().clear().apply()
+    invoke.resolve(statusOf())
+  }
+
+  @Command
+  fun status(invoke: Invoke) {
+    invoke.resolve(statusOf())
+  }
+
+  // An offline game: the chosen app's own start screen, as its icon opens it.
+  // Answers at once; the game is the app's from then on.
+  @Command
+  fun open(invoke: Invoke) {
+    val name = trustedChoice() ?: run {
+      invoke.reject("no engine app is chosen, or it is no longer the app that was chosen")
+      return
+    }
+    val intent = activity.packageManager.getLaunchIntentForPackage(name) ?: run {
+      invoke.reject("the engine app has no start screen")
+      return
+    }
+    try {
+      activity.startActivity(intent)
+      val end = JSObject()
+      end.put("resultCode", Activity.RESULT_OK)
+      invoke.resolve(end)
+    } catch (missing: ActivityNotFoundException) {
+      invoke.reject("the engine app cannot be started from here")
+    }
+  }
+
+  // A replay. The answer comes when the game ends or when the engine app
+  // refuses the start (`played`).
   @Command
   fun play(invoke: Invoke) {
     val args = invoke.parseArgs(PlayArgs::class.java)
     refusal(args)?.let {
-      invoke.reject("the client does not start this in the game app: $it")
+      invoke.reject("the client does not start this in the engine app: $it")
       return
     }
-    // The status may be older than this start: the signer is checked again.
-    if (!signedByKnownCertificate()) {
-      invoke.reject("the game app is not signed by a certificate the client knows")
+    // The status may be older than this start: the choice is checked again.
+    val name = trustedChoice() ?: run {
+      invoke.reject("no engine app is chosen, or it is no longer the app that was chosen")
       return
     }
-    val intent = Intent(ACTION_PLAY).setPackage(GAME_PACKAGE)
-    playToken()?.let { intent.putExtra("${EXTRA}TOKEN", it) }
-    args.gameVersion?.let { intent.putExtra("${EXTRA}GAME_VERSION", it) }
-    args.map?.let { intent.putExtra("${EXTRA}MAP", it) }
+    val extra = "$name.extra."
+    val intent = Intent("$name.action.PLAY").setPackage(name)
+    playToken(name)?.let { intent.putExtra("${extra}TOKEN", it) }
+    args.gameVersion?.let { intent.putExtra("${extra}GAME_VERSION", it) }
+    args.map?.let { intent.putExtra("${extra}MAP", it) }
     if (args.arguments.isNotEmpty()) {
-      intent.putExtra("${EXTRA}LAUNCHER_ARGUMENTS", args.arguments)
+      intent.putExtra("${extra}LAUNCHER_ARGUMENTS", args.arguments)
     }
-    // A replay goes as the intent's data, which the game app is let read
+    // A replay goes as the intent's data, which the engine app is let read
     // for this start alone.
     args.replayPath?.let { path ->
       intent.setData(FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(path)))
@@ -136,12 +195,12 @@ class GameAppPlugin(private val activity: Activity) : Plugin(activity) {
     try {
       startActivityForResult(invoke, intent, "played")
     } catch (missing: ActivityNotFoundException) {
-      invoke.reject("the game app cannot be started from here")
+      invoke.reject("the engine app takes no replays from another app")
     }
   }
 
-  // How a start ended: `RESULT_FIRST_USER` with the game app's `failure` code
-  // and `message` when it refused, else nothing more.
+  // How a start ended: `RESULT_FIRST_USER` with the engine app's `failure`
+  // code and `message` when it refused, else nothing more.
   @ActivityCallback
   fun played(invoke: Invoke, result: ActivityResult) {
     val end = JSObject()
@@ -149,6 +208,35 @@ class GameAppPlugin(private val activity: Activity) : Plugin(activity) {
     result.data?.getStringExtra("failure")?.let { end.put("failure", it) }
     result.data?.getStringExtra("message")?.let { end.put("message", it) }
     invoke.resolve(end)
+  }
+
+  // What `status` answers.
+  private fun statusOf(): JSObject {
+    val status = JSObject()
+    val name = preferences.getString(CHOSEN_PACKAGE, null)
+    status.put("chosen", name != null)
+    if (name == null) return status
+    status.put("packageName", name)
+    val info = packageInfo(name)
+    status.put("installed", info != null)
+    if (info == null) return status
+    status.put("label", label(name))
+    status.put("versionName", info.versionName ?: "")
+    val trusted = trusted(name)
+    status.put("signerKnown", trusted)
+    // An app that is no longer the one chosen is asked nothing: its provider
+    // could answer whatever it likes.
+    if (!trusted) return status
+    status.put("startScreen", activity.packageManager.getLaunchIntentForPackage(name) != null)
+    if (!offersContract(name)) {
+      status.put("contract", "none")
+      return status
+    }
+    // A caller it does not allow gets the columns and no row.
+    val gameRunning = gameRunning(name)
+    status.put("contract", if (gameRunning == null) "refused" else "open")
+    status.put("gameRunning", gameRunning == true)
+    return status
   }
 
   // Why `args` is no start the Android client makes, or null. The same rules
@@ -177,30 +265,77 @@ class GameAppPlugin(private val activity: Activity) : Plugin(activity) {
     return null
   }
 
-  // Whether the game app is signed by a certificate pinned above, by one
-  // signer: from Android 9 the package manager's own check, which also knows
-  // a rotated key's past and gives a package of several signers none of
-  // theirs; before it the same rule by hand.
-  private fun signedByKnownCertificate(): Boolean {
+  // The chosen app, if it is installed and still the app that was chosen.
+  private fun trustedChoice(): String? {
+    val name = preferences.getString(CHOSEN_PACKAGE, null) ?: return null
+    return if (packageInfo(name) != null && trusted(name)) name else null
+  }
+
+  // Whether `name` is signed as it was when the player chose it. One signer:
+  // its certificate's history (a key the publisher rotated keeps the old one
+  // in it) shares a certificate with the one recorded. Several signers, or
+  // Android before 9, which knows no history: the very same certificates.
+  private fun trusted(name: String): Boolean {
+    val recorded = preferences.getString(CHOSEN_SIGNERS, null)
+      ?.split(",")?.filter { it.isNotEmpty() }?.toSet()
+      ?: return false
+    if (recorded.isEmpty()) return false
+    val now = signers(name) ?: return false
+    return if (now.history) now.digests.any { it in recorded } else now.digests == recorded
+  }
+
+  // The SHA-256 of `name`'s signing certificates, lower-case hex; `history`
+  // when they are one signer's certificate and its past ones.
+  private class Signers(val digests: Set<String>, val history: Boolean)
+
+  private fun signers(name: String): Signers? {
     val manager = activity.packageManager
     return try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        GAME_SIGNERS.any { manager.hasSigningCertificate(GAME_PACKAGE, bytes(it), PackageManager.CERT_INPUT_SHA256) }
+        val info = manager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
+          ?: return null
+        if (info.hasMultipleSigners()) {
+          Signers(info.apkContentsSigners.map { sha256(it.toByteArray()) }.toSet(), false)
+        } else {
+          Signers(info.signingCertificateHistory.map { sha256(it.toByteArray()) }.toSet(), true)
+        }
       } else {
         @Suppress("DEPRECATION")
-        val signatures = manager.getPackageInfo(GAME_PACKAGE, PackageManager.GET_SIGNATURES).signatures
-        signatures != null && signatures.size == 1 && GAME_SIGNERS.contains(sha256(signatures[0].toByteArray()))
+        val signatures = manager.getPackageInfo(name, PackageManager.GET_SIGNATURES).signatures ?: return null
+        Signers(signatures.map { sha256(it.toByteArray()) }.toSet(), false)
       }
     } catch (missing: PackageManager.NameNotFoundException) {
-      false
+      null
     }
+  }
+
+  private fun packageInfo(name: String): PackageInfo? = try {
+    activity.packageManager.getPackageInfo(name, 0)
+  } catch (missing: PackageManager.NameNotFoundException) {
+    null
+  }
+
+  private fun label(name: String): String = try {
+    val manager = activity.packageManager
+    manager.getApplicationLabel(manager.getApplicationInfo(name, 0)).toString()
+  } catch (missing: PackageManager.NameNotFoundException) {
+    name
+  }
+
+  // Whether `name` offers the launcher contract under its own package name:
+  // an activity for `<package>.action.PLAY` and the status provider.
+  private fun offersContract(name: String): Boolean {
+    val manager = activity.packageManager
+    @Suppress("DEPRECATION")
+    val play = manager.queryIntentActivities(Intent("$name.action.PLAY").setPackage(name), 0)
+    return play.isNotEmpty() && manager.resolveContentProvider("$name.status", 0) != null
   }
 
   // The status provider's `game_running`, or null when it answered nothing
   // (a caller it does not allow).
-  private fun gameRunning(): Boolean? = try {
+  private fun gameRunning(name: String): Boolean? = try {
     activity.contentResolver
-      .query(Uri.parse("content://$STATUS_AUTHORITY/game_data"), null, null, null, null)
+      .query(Uri.parse("content://$name.status/game_data"), null, null, null, null)
       ?.use { cursor ->
         if (!cursor.moveToFirst()) return@use null
         val column = cursor.getColumnIndex("game_running")
@@ -210,12 +345,12 @@ class GameAppPlugin(private val activity: Activity) : Plugin(activity) {
     null
   }
 
-  // The game app's token for one start within 60 s, or null where it gives
+  // The engine app's token for one start within 60 s, or null where it gives
   // none (a caller it does not allow). A start without one is refused with
   // CALLER, which says why.
-  private fun playToken(): String? = try {
+  private fun playToken(name: String): String? = try {
     activity.contentResolver
-      .call(Uri.parse("content://$STATUS_AUTHORITY"), "play_token", null, null)
+      .call(Uri.parse("content://$name.status"), "play_token", null, null)
       ?.getString("token")
   } catch (refused: SecurityException) {
     null
@@ -225,7 +360,4 @@ class GameAppPlugin(private val activity: Activity) : Plugin(activity) {
 
   private fun sha256(data: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
-
-  private fun bytes(hex: String): ByteArray =
-    ByteArray(hex.length / 2) { hex.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
 }

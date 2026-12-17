@@ -77,35 +77,59 @@ pub struct WebviewEngine {
     pub webkit_version: Option<String>,
 }
 
-/// FAF's game app on this device, as the Android client finds it: the
-/// Android port of the game, which the player installs and the client starts
-/// for replays and offline games. The desktop has none.
+/// The engine app on this device, as the Android client finds it: an
+/// Android port of the game that the player downloads, installs and chooses
+/// in Settings at their own risk, and that the client starts for replays and
+/// offline games. The desktop has none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameAppStatus {
     pub state: GameAppState,
-    /// The installed app's own version name; empty when none is installed.
+    /// The chosen app's package name; empty while none is chosen.
+    pub package_name: String,
+    /// The chosen app's name on the device; empty when it is not installed.
+    pub label: String,
+    /// The chosen app's own version name; empty when it is not installed.
     pub version_name: String,
     /// Whether a game runs in it now, as far as it says; false when it says
     /// nothing.
     pub game_running: bool,
 }
 
-/// Whether the client can start games in the game app, and if not, why.
+/// What the client can start in the engine app, and if not everything, why.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum GameAppState {
-    /// No app of the game app's package name is installed.
+    /// The player has chosen no engine app.
+    NotChosen,
+    /// The chosen app is no longer installed.
     Missing,
-    /// An app of that package name is installed, but it is not signed by a
-    /// certificate the client knows: it is never started.
-    UnknownSigner,
-    /// The game app, too old to take starts from the client.
+    /// The chosen app is now signed by another certificate than when it was
+    /// chosen: it is never started until the player chooses it again.
+    SignerChanged,
+    /// Offline games only: the app takes no replays from another app (no
+    /// launcher contract).
     NoContract,
-    /// The game app, which does not accept this client's signature.
+    /// Offline games only: the app has the launcher contract but does not
+    /// accept this client's signature.
     RefusesClient,
-    /// The game app, ready to take the client's starts.
+    /// Replays and offline games.
     Ready,
+}
+
+/// An installed app the player can choose as the engine app.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameAppCandidate {
+    pub package_name: String,
+    pub label: String,
+    pub version_name: String,
+    /// Whether it offers the launcher contract, through which it takes
+    /// replays.
+    pub contract: bool,
+    /// One of the engine apps the client knows by name. Trusts nothing: it
+    /// only sorts it first.
+    pub known: bool,
 }
 
 /// One card of the desktop notification popup: bounded presentation data for

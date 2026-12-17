@@ -373,7 +373,7 @@ async fn start_in_game_app(
 ) -> Result<Option<String>, String> {
     if mod_name != GAME_APP_FEATURED_MOD {
         return Err(format!(
-            "The game app plays replays of FAF's own game alone, and this one is of {mod_name}."
+            "The engine app plays replays of FAF's own game alone, and this one is of {mod_name}."
         ));
     }
     let start = GameAppStart::replay(
@@ -391,7 +391,7 @@ async fn start_in_game_app(
         .map(|(_, name)| name.as_str())
         .collect();
     Ok(Some(format!(
-        "The game app plays this replay without its mods: {}",
+        "The engine app plays this replay without its mods: {}",
         names.join(", ")
     )))
 }
@@ -659,7 +659,7 @@ mod tests {
         assert_eq!(
             warning,
             Ok(Some(
-                "The game app plays this replay without its mods: Supreme Score Board".into()
+                "The engine app plays this replay without its mods: Supreme Score Board".into()
             ))
         );
     }

@@ -806,13 +806,13 @@ async fn offline_in_game_app(
     use crate::ports::game_app::{GameAppStart, GAME_APP_FEATURED_MOD};
     if !map.is_empty() {
         return Err(
-            "the game app opens FAF's menu alone, and cannot start a map from the client yet"
+            "the engine app opens FAF's menu alone, and cannot start a map from the client yet"
                 .into(),
         );
     }
     if featured_mod != GAME_APP_FEATURED_MOD {
         return Err(format!(
-            "the game app plays FAF's own game alone, not {featured_mod}"
+            "the engine app plays FAF's own game alone, not {featured_mod}"
         ));
     }
     crate::infra::game_app::start_checked(game_app, GameAppStart::offline()).await
