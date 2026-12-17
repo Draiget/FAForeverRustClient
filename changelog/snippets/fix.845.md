@@ -1,0 +1,4 @@
+- Lobbies no longer show as "Now" when your PC's clock runs a few minutes behind.
+- "My replays" in the Local tab now also lists games you watched as an observer.
+- A mod is listed once in the Mods tab even when its folder holds a copy of itself.
+- When the map generator fails, the error now says what it printed last instead of "no detail".
