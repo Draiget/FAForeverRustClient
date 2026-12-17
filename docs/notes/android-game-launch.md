@@ -125,6 +125,12 @@ From the game app's `android/README.md`. "Contract 1" is what 0.17.1 ships;
 - **Play offline** (sign-in screen and the profile menu): skips the desktop
   install check and the updater, and starts the game app's offline start.
   A lesson or tutorial that names a map is refused with a reason.
+  Games against the AI on Android are offline games in the engine alone:
+  the player sets up the skirmish in FAF's own menu. A game hosted online
+  with AI opponents and no other player (how most AI games are played on
+  the desktop) is not offered on Android and is not to be built; the
+  maintainer decided so on 2026-12-17. Hosting stays compiled out with the
+  rest of the lobby.
 - **Handover**: the client polls the game app's status every 0.5 s until
   `game_running` is 1 (the start is the game app's), or the game app answers
   (a refusal, shown to the player with its message and code), for at most
