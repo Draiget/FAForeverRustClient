@@ -127,7 +127,7 @@ async fn set_up_offline_game(
          You can cancel it from the status bar.",
         None,
     );
-    let outcome = super::launcher::prepare_featured_mod_narrated(
+    let outcome = super::preparation::prepare_featured_mod_narrated(
         OFFLINE_FEATURED_MOD,
         ctx,
         out,
@@ -247,7 +247,9 @@ pub async fn handle(cmd: AuthCommand, ctx: &ServiceCtx, out: &EventSink) {
             // patched once is a playable install. Without one, a signed-in
             // player gets it now; signed out there is nothing to start, which
             // is the Java client's answer too.
-            if !game_installed(ctx, out) {
+            // FAF's game app (Android) keeps its own game files, which the
+            // client neither checks nor updates.
+            if !ctx.ports.process.game_is_an_app() && !game_installed(ctx, out) {
                 if let Err(reason) = set_up_offline_game(ctx, out, &cancel).await {
                     if !cancel.is_cancelled() {
                         offline_game_failed(out, reason);

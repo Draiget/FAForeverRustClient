@@ -30,6 +30,16 @@ pub(crate) const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 /// what a stalled connection looks like. Applied to every client built here.
 pub(crate) const TRANSFER_STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
+/// How long opening a connection (TCP and TLS) may take before it fails.
+///
+/// A reachable FAF or GitHub server answers this in well under a second, and
+/// a machine with no network fails at once on DNS. What is left are packets
+/// that vanish, behind a firewall or a captive portal, and there every second
+/// of waiting is a second the startup screen stays up before the sign-in
+/// screen can offer to go offline. Five seconds still leaves a slow mobile
+/// line several round trips.
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// How long the server may take to answer once an upload's body is all sent.
 /// The vault unpacks and validates the archive before it replies, so this is
 /// generous, but it is a limit.
@@ -313,7 +323,7 @@ fn stalling_after(stall: Duration) -> reqwest::ClientBuilder {
 
 fn base_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
+        .connect_timeout(CONNECT_TIMEOUT)
         // FAF's own services see this, so it is the most visible place the old
         // name was still showing. A User-Agent product token cannot contain a
         // space, hence the slug rather than the display name.

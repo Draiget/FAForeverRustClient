@@ -423,6 +423,31 @@ where
     )
 }
 
+/// [`install_flat_archive`], reading the archive off disk: the standalone map
+/// generator is sixty megabytes, which there is no reason to hold in memory to
+/// unpack (issue 842).
+pub(crate) fn install_flat_archive_from_file<F>(
+    archive: &Path,
+    target: &Path,
+    subject: &str,
+    validate_contents: F,
+) -> Result<(), String>
+where
+    F: FnOnce(&Path) -> Result<(), String>,
+{
+    install_flat_archive_from(
+        || {
+            std::fs::File::open(archive)
+                .map(std::io::BufReader::new)
+                .map_err(|error| format!("could not read the downloaded archive: {error}"))
+        },
+        target,
+        subject,
+        validate_contents,
+        None,
+    )
+}
+
 fn install_flat_archive_from<R, O, F>(
     open: O,
     target: &Path,

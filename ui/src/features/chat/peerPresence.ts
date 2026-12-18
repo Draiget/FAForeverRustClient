@@ -40,7 +40,7 @@ export function peerPresence(
 ): PeerPresence {
   if (findPlayer(social, peer)) return "online";
   const peerKey = nickKey(peer);
-  const onChat = channels.some((channel) => channel.users.some((user) => nickKey(user.name) === peerKey));
+  const onChat = channels.some((channel) => channel.users.some((user) => !user.away && nickKey(user.name) === peerKey));
   if (onChat) return "online";
   if (lobbyStatus !== "connected") return "unknown";
   const selfKey = nickKey(self);

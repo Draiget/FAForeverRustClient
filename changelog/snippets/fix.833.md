@@ -1,0 +1,1 @@
+- The login screen no longer flashes briefly while the client restores a saved sign-in.

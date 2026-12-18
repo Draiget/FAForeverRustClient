@@ -14,7 +14,8 @@ import { withGameContext, type PlayerMenuOpener } from "../../shared/hooks/usePl
 import { replayMapKey, replayMapPresentation } from "./coopReplayMap";
 import { useAppStore } from "../../store/store";
 import { useGameRating } from "./useGameRating";
-import { playerCount, ReplayCardRoster, mergeReplayTeamsWithLocal } from "./ReplayRoster";
+import { playerCount, ReplayCardRoster, mergeReplayTeamsWithLocal, type SideNames } from "./ReplayRoster";
+import { matchmakerSideNames } from "./matchmakerSides";
 import { t } from "../../i18n";
 import { useTranslation } from "../../i18n/useTranslation";
 
@@ -50,6 +51,8 @@ export interface ReplayCardData {
   reviewsAverage: number | null;
   reviewsCount: number | null;
   footerNote: string;
+  /** A matchmaker game's side names (issue 837); see `SideNames`. */
+  sideNames?: SideNames;
 }
 
 function ReplayStars({ replay }: { replay: ReplayCardData }) {
@@ -349,7 +352,7 @@ export function ReplayLibraryCard({
             </div>
           )}
         </div>
-        <ReplayCardRoster teams={replay.teams} showResults={showResults} onPlayerMenu={playerMenu} />
+        <ReplayCardRoster teams={replay.teams} showResults={showResults} onPlayerMenu={playerMenu} sideNames={replay.sideNames} />
         {replay.footerNote && (
           <div className="replay-card-footer">
             <span className="muted">{replay.footerNote}</span>
@@ -413,6 +416,7 @@ export function ReplayCard({
         reviewsAverage: replay.reviewsAverage,
         reviewsCount: replay.reviewsCount,
         footerNote: replay.replayAvailable ? "" : t("replays.card.notUploaded"),
+        sideNames: matchmakerSideNames(replay, replay.teams),
       }}
       watched={watched}
       showResults={showResults}

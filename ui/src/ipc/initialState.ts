@@ -129,7 +129,8 @@ export const INITIAL_STATE: AppState = {
     "avatarListError": "",
     "avatarSelectionStatus": "idle",
     "avatarSelectionError": "",
-    "hostPrefill": null
+    "hostPrefill": null,
+    "unavailable": null
   },
   "replays": {
     "status": {
@@ -831,7 +832,13 @@ export const INITIAL_STATE: AppState = {
       "autoLogin": true,
       "rememberTypedEntries": false,
       "filterMemory": "session",
-      "keepRunningDuringGame": true
+      "keepRunningDuringGame": true,
+      "navigation": {
+        "mouseButtons": true,
+        "mouseGestures": true,
+        "cycleTabs": true,
+        "backKey": "escape"
+      }
     },
     "appearance": {
       "density": "comfortable",

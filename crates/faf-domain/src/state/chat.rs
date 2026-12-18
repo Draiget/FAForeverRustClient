@@ -141,6 +141,13 @@ pub struct ChatUser {
     /// `ChatChannelUser` doc calls this out as the reason a user needs one
     /// instance per channel.
     pub elevation: String,
+    /// Marked away by the chat server, which on FAF means disconnected: the
+    /// server keeps a player's seat in the channel after they leave (#743).
+    /// Listed in a group of their own rather than not at all, as the Python
+    /// client's "Away" does (issue 835); anything asking whether someone is
+    /// actually here has to leave them out.
+    #[serde(default)]
+    pub away: bool,
 }
 
 impl ChatUser {
@@ -148,7 +155,14 @@ impl ChatUser {
         Self {
             name: name.into(),
             elevation: elevation.into(),
+            away: false,
         }
+    }
+
+    /// The same user, marked away or present.
+    pub fn with_away(mut self, away: bool) -> Self {
+        self.away = away;
+        self
     }
 
     /// Channel operator or above: the Java client's `MODERATOR` category.
@@ -1127,7 +1141,10 @@ pub fn reduce(state: &mut ChatState, event: &ChatEvent) {
         ChatEvent::UserJoined { channel, user } => {
             let c = state.ensure_channel(channel);
             match c.users.iter_mut().find(|u| u.name == user.name) {
-                Some(existing) => existing.elevation = user.elevation.clone(),
+                Some(existing) => {
+                    existing.elevation = user.elevation.clone();
+                    existing.away = user.away;
+                }
                 None => insert_user(&mut c.users, user.clone()),
             }
         }

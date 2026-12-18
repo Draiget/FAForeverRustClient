@@ -77,6 +77,61 @@ pub struct WebviewEngine {
     pub webkit_version: Option<String>,
 }
 
+/// The engine app on this device, as the Android client finds it: an
+/// Android port of the game that the player downloads, installs and chooses
+/// in Settings at their own risk, and that the client starts for replays and
+/// offline games. The desktop has none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameAppStatus {
+    pub state: GameAppState,
+    /// The chosen app's package name; empty while none is chosen.
+    pub package_name: String,
+    /// The chosen app's name on the device; empty when it is not installed.
+    pub label: String,
+    /// The chosen app's own version name; empty when it is not installed.
+    pub version_name: String,
+    /// Whether a game runs in it now, as far as it says; false when it says
+    /// nothing.
+    pub game_running: bool,
+}
+
+/// What the client can start in the engine app, and if not everything, why.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum GameAppState {
+    /// The player has chosen no engine app.
+    NotChosen,
+    /// The chosen app is no longer installed.
+    Missing,
+    /// The chosen app is now signed by another certificate than when it was
+    /// chosen: it is never started until the player chooses it again.
+    SignerChanged,
+    /// Offline games only: the app takes no replays from another app (no
+    /// launcher contract).
+    NoContract,
+    /// Offline games only: the app has the launcher contract but does not
+    /// accept this client's signature.
+    RefusesClient,
+    /// Replays and offline games.
+    Ready,
+}
+
+/// An installed app the player can choose as the engine app.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameAppCandidate {
+    pub package_name: String,
+    pub label: String,
+    pub version_name: String,
+    /// Whether it offers the launcher contract, through which it takes
+    /// replays.
+    pub contract: bool,
+    /// One of the engine apps the client knows by name. Trusts nothing: it
+    /// only sorts it first.
+    pub known: bool,
+}
+
 /// One card of the desktop notification popup: bounded presentation data for
 /// an existing notification id. No actions or URLs.
 #[derive(Clone, Default, Serialize, Deserialize, Type)]

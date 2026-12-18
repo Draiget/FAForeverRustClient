@@ -25,6 +25,8 @@ import { useAppStore } from "../../store/store";
 import { t } from "../../i18n";
 import { useTranslation } from "../../i18n/useTranslation";
 import { pickOriginalGameFolder, setOriginalGameDir } from "../../shared/originalGame";
+import { gameAppNeedsSetup, gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
+import { runsOnAndroid } from "../../shared/platform";
 
 const openSettings = () =>
   ipc.send({ kind: "Nav", command: { type: "select", payload: { tab: "settings" } } });
@@ -53,6 +55,46 @@ async function pickInstall() {
 }
 
 export function InstallBanner() {
+  return runsOnAndroid() ? <GameAppBanner /> : <DesktopInstallBanner />;
+}
+
+/**
+ * Android's banner: the game there is an engine app, which the player
+ * installs and chooses in Settings, and the client neither finds a folder for
+ * it nor downloads it. Shown until there is a chosen app to start offline
+ * games in, with what stands in the way.
+ */
+function GameAppBanner() {
+  const { t } = useTranslation();
+  const status = useGameAppStatus();
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed || !status || !gameAppNeedsSetup(status.state)) return null;
+  return (
+    <div className="install-banner" role="status">
+      <span className="install-banner-icon" aria-hidden="true">
+        <Icon name="lock" size={16} />
+      </span>
+      <div className="install-banner-copy">
+        <strong>{t(gameAppStateKey(status.state))}</strong>
+        <span className="muted">{t("gameApp.installHint")}</span>
+      </div>
+      <div className="install-banner-actions">
+        <Button onClick={() => void openSettings()}>{t("shell.install.settings")}</Button>
+        <button
+          type="button"
+          className="install-banner-close"
+          aria-label={t("shell.install.dismiss")}
+          title={t("shell.install.dismissTitle")}
+          onClick={() => setDismissed(true)}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DesktopInstallBanner() {
   const { t } = useTranslation();
   const install = useAppStore((s) => s.state.install);
   const [dismissed, setDismissed] = useState(false);
@@ -107,7 +149,7 @@ export function InstallBanner() {
         {/* Not the primary action any more when the client is about to do
             this itself: the button is there for somebody who keeps their
             install somewhere else, not for somebody who has to find one. */}
-        <Button variant={pending ? "ghost" : "primary"} onClick={() => void pickInstall()}>
+        <Button variant={pending ? "ghost" : "primary"} onClick={() => ipc.run(pickInstall())}>
           {t("shell.install.locate")}
         </Button>
         <Button onClick={() => void openSettings()}>{t("shell.install.settings")}</Button>

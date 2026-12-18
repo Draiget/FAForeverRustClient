@@ -6555,6 +6555,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -9917,6 +9923,7 @@
               "payload": {
                 "channel": "#uef",
                 "user": {
+                  "away": false,
                   "elevation": "",
                   "name": "Ada"
                 }
@@ -9939,6 +9946,7 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Ada"
                   }
@@ -9977,6 +9985,7 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Zara"
                   }
@@ -10192,10 +10201,12 @@
                 "channel": "#uef",
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10219,10 +10230,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10260,10 +10273,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10320,10 +10335,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -12577,6 +12594,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12609,6 +12627,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12649,6 +12668,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12689,6 +12709,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12721,6 +12742,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12761,6 +12783,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12803,6 +12826,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12835,6 +12859,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12867,6 +12892,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12899,6 +12925,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -12931,6 +12958,114 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
+            "vetoes": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "a lobby the client lacks is disconnected with its reason until one is tried",
+      "steps": [
+        {
+          "event": {
+            "event": {
+              "type": "connecting"
+            },
+            "kind": "Lobby"
+          },
+          "expected": {
+            "availableAvatars": [],
+            "avatarListError": "",
+            "avatarListStatus": "idle",
+            "avatarSelectionError": "",
+            "avatarSelectionStatus": "idle",
+            "games": [],
+            "hostPrefill": null,
+            "join": {
+              "type": "idle"
+            },
+            "liveGames": [],
+            "matchmakerQueues": [],
+            "matchmaking": {
+              "type": "idle"
+            },
+            "party": {
+              "members": [],
+              "ownerId": null
+            },
+            "playMode": "custom",
+            "status": "connecting",
+            "unavailable": null,
+            "vetoes": []
+          }
+        },
+        {
+          "event": {
+            "event": {
+              "payload": {
+                "reason": "notInAndroidClient"
+              },
+              "type": "unavailable"
+            },
+            "kind": "Lobby"
+          },
+          "expected": {
+            "availableAvatars": [],
+            "avatarListError": "",
+            "avatarListStatus": "idle",
+            "avatarSelectionError": "",
+            "avatarSelectionStatus": "idle",
+            "games": [],
+            "hostPrefill": null,
+            "join": {
+              "type": "idle"
+            },
+            "liveGames": [],
+            "matchmakerQueues": [],
+            "matchmaking": {
+              "type": "idle"
+            },
+            "party": {
+              "members": [],
+              "ownerId": null
+            },
+            "playMode": "custom",
+            "status": "disconnected",
+            "unavailable": "notInAndroidClient",
+            "vetoes": []
+          }
+        },
+        {
+          "event": {
+            "event": {
+              "type": "connecting"
+            },
+            "kind": "Lobby"
+          },
+          "expected": {
+            "availableAvatars": [],
+            "avatarListError": "",
+            "avatarListStatus": "idle",
+            "avatarSelectionError": "",
+            "avatarSelectionStatus": "idle",
+            "games": [],
+            "hostPrefill": null,
+            "join": {
+              "type": "idle"
+            },
+            "liveGames": [],
+            "matchmakerQueues": [],
+            "matchmaking": {
+              "type": "idle"
+            },
+            "party": {
+              "members": [],
+              "ownerId": null
+            },
+            "playMode": "custom",
+            "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -12968,6 +13103,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13011,6 +13147,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13054,6 +13191,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13089,6 +13227,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13121,6 +13260,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13168,6 +13308,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13205,6 +13346,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -13242,6 +13384,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13289,6 +13432,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13321,6 +13465,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13353,6 +13498,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13402,6 +13548,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13434,6 +13581,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13466,6 +13614,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13509,6 +13658,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13544,6 +13694,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13579,6 +13730,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13611,6 +13763,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -13648,6 +13801,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13691,6 +13845,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13729,6 +13884,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13775,6 +13931,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13820,6 +13977,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13852,6 +14010,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13895,6 +14054,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13930,6 +14090,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13965,6 +14126,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -13997,6 +14159,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -14034,6 +14197,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14077,6 +14241,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14150,6 +14315,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14207,6 +14373,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14269,6 +14436,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14307,6 +14475,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14350,6 +14519,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14395,6 +14565,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14430,6 +14601,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -14467,6 +14639,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14507,6 +14680,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14567,6 +14741,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14599,6 +14774,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -14697,6 +14873,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14780,6 +14957,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14881,6 +15059,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14913,6 +15092,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -14953,6 +15133,7 @@
             },
             "playMode": "matchmaking",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -14985,6 +15166,7 @@
             },
             "playMode": "matchmaking",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -15017,6 +15199,7 @@
             },
             "playMode": "matchmaking",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -15054,6 +15237,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -15099,6 +15283,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -15136,6 +15321,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -15173,6 +15359,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -15205,6 +15392,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -44809,6 +44997,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -44841,6 +45030,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -63423,6 +63613,7 @@
                     "endTime": "2026-01-01T00:30:00Z",
                     "gameDurationSeconds": null,
                     "gameVersion": null,
+                    "leaderboard": "",
                     "map": "scmp_009",
                     "mapThumbnailUrl": "",
                     "modName": "faf",
@@ -63443,6 +63634,7 @@
                     "endTime": "2026-01-01T00:30:00Z",
                     "gameDurationSeconds": null,
                     "gameVersion": null,
+                    "leaderboard": "",
                     "map": "scmp_009",
                     "mapThumbnailUrl": "",
                     "modName": "faf",
@@ -63489,6 +63681,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -63509,6 +63702,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -66925,6 +67119,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -66969,6 +67164,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67081,6 +67277,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67198,6 +67395,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67314,6 +67512,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67435,6 +67634,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -69753,6 +69953,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70078,6 +70284,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70413,6 +70625,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70752,6 +70970,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71083,6 +71307,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71425,6 +71655,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71781,6 +72017,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72129,6 +72371,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72487,6 +72735,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72924,6 +73178,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73368,6 +73628,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73765,6 +74031,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74164,6 +74436,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74732,6 +75010,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -75084,6 +75368,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75124,6 +75409,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75164,6 +75450,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75200,6 +75487,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75232,6 +75520,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75264,6 +75553,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75304,6 +75594,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75374,6 +75665,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75425,6 +75717,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75476,6 +75769,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75527,6 +75821,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75559,6 +75854,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75591,6 +75887,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -75628,6 +75925,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75765,6 +76063,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -75906,6 +76205,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76044,6 +76344,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76185,6 +76486,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76294,6 +76596,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76407,6 +76710,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76439,6 +76743,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -76476,6 +76781,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76546,6 +76852,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76603,6 +76910,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": [
               {
                 "mapPoolMapVersionId": 91,
@@ -76672,6 +76980,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": [
               {
                 "mapPoolMapVersionId": 91,
@@ -76726,6 +77035,7 @@
             },
             "playMode": "custom",
             "status": "connecting",
+            "unavailable": null,
             "vetoes": [
               {
                 "mapPoolMapVersionId": 91,
@@ -76780,6 +77090,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": [
               {
                 "mapPoolMapVersionId": 91,
@@ -76840,6 +77151,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": [
               {
                 "mapPoolMapVersionId": 91,
@@ -76889,6 +77201,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -76938,6 +77251,7 @@
             },
             "playMode": "custom",
             "status": "connected",
+            "unavailable": null,
             "vetoes": [
               {
                 "mapPoolMapVersionId": 92,
@@ -76976,6 +77290,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -77013,6 +77328,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77048,6 +77364,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77080,6 +77397,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77115,6 +77433,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77147,6 +77466,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77192,6 +77512,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77229,6 +77550,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77269,6 +77591,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77309,6 +77632,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         },
@@ -77341,6 +77665,7 @@
             },
             "playMode": "custom",
             "status": "disconnected",
+            "unavailable": null,
             "vetoes": []
           }
         }
@@ -87653,6 +87978,7 @@
                     "endTime": "2026-01-01T00:30:00Z",
                     "gameDurationSeconds": null,
                     "gameVersion": null,
+                    "leaderboard": "",
                     "map": "scmp_009",
                     "mapThumbnailUrl": "",
                     "modName": "faf",
@@ -87717,6 +88043,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -87824,6 +88151,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -87934,6 +88262,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -88048,6 +88377,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -92281,6 +92611,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -92437,6 +92773,12 @@
                   "autoLogin": false,
                   "filterMemory": "restart",
                   "keepRunningDuringGame": false,
+                  "navigation": {
+                    "backKey": "escape",
+                    "cycleTabs": true,
+                    "mouseButtons": true,
+                    "mouseGestures": true
+                  },
                   "rememberTypedEntries": true,
                   "startPage": "play"
                 }
@@ -92629,6 +92971,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -92759,6 +93107,12 @@
                 "autoLogin": false,
                 "filterMemory": "restart",
                 "keepRunningDuringGame": false,
+                "navigation": {
+                  "backKey": "escape",
+                  "cycleTabs": true,
+                  "mouseButtons": true,
+                  "mouseGestures": true
+                },
                 "rememberTypedEntries": true,
                 "startPage": "play"
               }
@@ -93015,6 +93369,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93421,6 +93781,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93793,6 +94159,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94144,6 +94516,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94481,6 +94859,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94844,6 +95228,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95200,6 +95590,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95545,6 +95941,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95892,6 +96294,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -96215,6 +96623,12 @@
                     "autoLogin": true,
                     "filterMemory": "session",
                     "keepRunningDuringGame": true,
+                    "navigation": {
+                      "backKey": "escape",
+                      "cycleTabs": true,
+                      "mouseButtons": true,
+                      "mouseGestures": true
+                    },
                     "rememberTypedEntries": false,
                     "startPage": "news"
                   },
@@ -96527,6 +96941,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -96837,6 +97257,12 @@
                   "autoLogin": true,
                   "filterMemory": "session",
                   "keepRunningDuringGame": true,
+                  "navigation": {
+                    "backKey": "escape",
+                    "cycleTabs": true,
+                    "mouseButtons": true,
+                    "mouseGestures": true
+                  },
                   "rememberTypedEntries": false,
                   "startPage": "news"
                 },
@@ -108705,6 +109131,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108725,6 +109152,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108745,6 +109173,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108765,6 +109194,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108785,6 +109215,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -138918,6 +139349,7 @@
       },
       "playMode": "custom",
       "status": "disconnected",
+      "unavailable": null,
       "vetoes": []
     },
     "mapGenerator": {
@@ -139501,6 +139933,12 @@
         "autoLogin": true,
         "filterMemory": "session",
         "keepRunningDuringGame": true,
+        "navigation": {
+          "backKey": "escape",
+          "cycleTabs": true,
+          "mouseButtons": true,
+          "mouseGestures": true
+        },
         "rememberTypedEntries": false,
         "startPage": "news"
       },

@@ -191,6 +191,12 @@ describe("which roster group a nickname lands in", () => {
   const groupOf = (name: string, elevation = "") =>
     categoryOf({ name, elevation }, "Dog", social, true, ownClanTag(social, "Dog"));
 
+  it("lists the disconnected as away, friends and clanmates included (issue 835)", () => {
+    expect(categoryOf({ name: "Rhiza", elevation: "", away: true }, "Dog", social, true, ownClanTag(social, "Dog")))
+      .toBe("away");
+    expect(USER_CATEGORY_ORDER.indexOf("away")).toBeGreaterThan(USER_CATEGORY_ORDER.indexOf("ircOnly"));
+  });
+
   it("puts a clanmate between the friends and everyone else", () => {
     expect(groupOf("Rhiza")).toBe("clan");
     expect(USER_CATEGORY_ORDER.indexOf("clan"))

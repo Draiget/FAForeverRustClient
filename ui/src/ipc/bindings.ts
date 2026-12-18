@@ -1563,6 +1563,14 @@ export type ChatUser = {
 	 *  instance per channel.
 	 */
 	elevation: string,
+	/**
+	 *  Marked away by the chat server, which on FAF means disconnected: the
+	 *  server keeps a player's seat in the channel after they leave (#743).
+	 *  Listed in a group of their own rather than not at all, as the Python
+	 *  client's "Away" does (issue 835); anything asking whether someone is
+	 *  actually here has to leave them out.
+	 */
+	away?: boolean,
 };
 
 /**
@@ -3213,7 +3221,14 @@ export type FailureCause =
  *  The lobby connection's outgoing queue is full; the request was not
  *  sent, and may be retried in a moment.
  */
-"lobbySendBusy";
+"lobbySendBusy" |
+/**
+ *  This client has no lobby to send it to
+ *  ([`crate::state::LobbyUnavailable::NotInAndroidClient`]). Not
+ *  [`Self::LobbyDisconnected`], whose sentence tells the reader to
+ *  reconnect.
+ */
+"lobbyNotInAndroidClient";
 
 /**  The parent this tournament feeds, where it feeds one. */
 export type FeedsInto = {
@@ -3598,6 +3613,68 @@ export type Game = {
 	simMods: { [key in string]: string },
 };
 
+/**  An installed app the player can choose as the engine app. */
+export type GameAppCandidate = {
+	packageName: string,
+	label: string,
+	versionName: string,
+	/**
+	 *  Whether it offers the launcher contract, through which it takes
+	 *  replays.
+	 */
+	contract: boolean,
+	/**
+	 *  One of the engine apps the client knows by name. Trusts nothing: it
+	 *  only sorts it first.
+	 */
+	known: boolean,
+};
+
+/**  What the client can start in the engine app, and if not everything, why. */
+export type GameAppState =
+/**  The player has chosen no engine app. */
+"notChosen" |
+/**  The chosen app is no longer installed. */
+"missing" |
+/**
+ *  The chosen app is now signed by another certificate than when it was
+ *  chosen: it is never started until the player chooses it again.
+ */
+"signerChanged" |
+/**
+ *  Offline games only: the app takes no replays from another app (no
+ *  launcher contract).
+ */
+"noContract" |
+/**
+ *  Offline games only: the app has the launcher contract but does not
+ *  accept this client's signature.
+ */
+"refusesClient" |
+/**  Replays and offline games. */
+"ready";
+
+/**
+ *  The engine app on this device, as the Android client finds it: an
+ *  Android port of the game that the player downloads, installs and chooses
+ *  in Settings at their own risk, and that the client starts for replays and
+ *  offline games. The desktop has none.
+ */
+export type GameAppStatus = {
+	state: GameAppState,
+	/**  The chosen app's package name; empty while none is chosen. */
+	packageName: string,
+	/**  The chosen app's name on the device; empty when it is not installed. */
+	label: string,
+	/**  The chosen app's own version name; empty when it is not installed. */
+	versionName: string,
+	/**
+	 *  Whether a game runs in it now, as far as it says; false when it says
+	 *  nothing.
+	 */
+	gameRunning: boolean,
+};
+
 export type GameCacheInfo = {
 	totalSizeBytes: number | null,
 	totalFiles: number,
@@ -3906,6 +3983,12 @@ export type GeneralPreferences = {
 	 *  before it reads as on.
 	 */
 	keepRunningDuringGame?: boolean,
+	/**
+	 *  Going back and forward between the places the client has shown
+	 *  (issue 840). `default` so a settings file written before reads as the
+	 *  defaults.
+	 */
+	navigation?: NavigationPreferences,
 };
 
 /**  A change to [`GeneralPreferences`]; see `preference_patch!`. */
@@ -3915,6 +3998,7 @@ export type GeneralPreferencesPatch = {
 	rememberTypedEntries?: boolean,
 	filterMemory?: FilterMemory,
 	keepRunningDuringGame?: boolean,
+	navigation?: NavigationPreferences,
 };
 
 /**
@@ -5211,6 +5295,13 @@ export type LobbyCommand = { type: "connect" } | { type: "join"; payload: {
 { type: "terminateGame" } | { type: "disconnect" };
 
 export type LobbyEvent = { type: "connecting" } | { type: "connected" } |
+/**
+ *  This client has no lobby, with the reason: see
+ *  [`LobbyState::unavailable`].
+ */
+{ type: "unavailable"; payload: {
+	reason: LobbyUnavailable,
+} } |
 /**  Another tab asked for the host dialog, with this title. */
 { type: "hostPrepared"; payload: {
 	title: string,
@@ -5338,9 +5429,24 @@ export type LobbyState = {
 	 *  host's decision, and the existing dialog already asks for them properly.
 	 */
 	hostPrefill: string | null,
+	/**
+	 *  Why this client has no lobby to connect to, decided before any socket
+	 *  could open (`faf-app`'s `LobbyPort::unavailable`). While it is set the
+	 *  lobby stays disconnected and the way to connect is not offered.
+	 */
+	unavailable: LobbyUnavailable | null,
 };
 
 export type LobbyStatus = "disconnected" | "connecting" | "connected";
+
+/**  A reason this client has no lobby, for the page to say. */
+export type LobbyUnavailable =
+/**
+ *  The Android client, which watches replays and plays against the AI.
+ *  Joining FAF games, custom or matchmade, hosted or not, is the desktop
+ *  client's, and the Android build has no lobby connection at all.
+ */
+"notInAndroidClient";
 
 /**
  *  The preview art an installed map carries in its own folder.
@@ -6954,6 +7060,37 @@ export type NavState = {
 	changelogClientVersion: string | null,
 	/**  The link waiting to be shown, if one is. */
 	linkRequest?: LinkRequest | null,
+};
+
+/**  The key that goes back (issue 840). */
+export type NavigationBackKey =
+/**
+ *  Escape, once no dialog, menu or field is left for it to close: the
+ *  maintainers' choice of default.
+ */
+"escape" |
+/**  Backspace, outside a text field, as browsers used to. */
+"backspace" |
+/**  No key; the mouse and Alt+Left still go back. */
+"none";
+
+/**
+ *  How the player moves back and forward through the client (issue 840).
+ *
+ *  Every input is a switch of its own, because each of them is also
+ *  something else somewhere: a mouse's side buttons can be bound by its
+ *  driver, a right-button drag is where a context menu starts, and Escape
+ *  closes things.
+ */
+export type NavigationPreferences = {
+	/**  The mouse's back and forward side buttons. */
+	mouseButtons?: boolean,
+	/**  Holding the right button and dragging left goes back, right forward. */
+	mouseGestures?: boolean,
+	/**  Ctrl+Tab and Ctrl+Shift+Tab step through the tabs. */
+	cycleTabs?: boolean,
+	/**  The key that goes back, when nothing open would take it first. */
+	backKey?: NavigationBackKey,
 };
 
 /**  One announcement from the organiser. */
@@ -15338,6 +15475,18 @@ export type VaultReplay = {
 	 *  ordered by it.
 	 */
 	victoryCondition?: string,
+	/**
+	 *  Technical name of the leaderboard the game was rated on: `ladder_1v1`,
+	 *  `tmm_2v2` and the other matchmaker queues' boards, `global` for a
+	 *  custom game. Taken from the players' rating journals; empty for a game
+	 *  that changed no rating, or when the listing did not carry it.
+	 *
+	 *  The API has no matchmaker flag on a game (`matchmakerQueueId` exists
+	 *  in its schema only as a comment), and the title cannot tell either: a
+	 *  custom game may be called "Team A Vs Team B" too. A board other than
+	 *  `global` is what only a matchmaker game has (issue 837).
+	 */
+	leaderboard?: string,
 };
 
 /**
