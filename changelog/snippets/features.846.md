@@ -1,0 +1,1 @@
+- On Android, choose the engine app you installed in Settings: Play offline opens it for games against the AI, and Watch plays replays in an engine app that takes them from the client.

@@ -3221,7 +3221,14 @@ export type FailureCause =
  *  The lobby connection's outgoing queue is full; the request was not
  *  sent, and may be retried in a moment.
  */
-"lobbySendBusy";
+"lobbySendBusy" |
+/**
+ *  This client has no lobby to send it to
+ *  ([`crate::state::LobbyUnavailable::NotInAndroidClient`]). Not
+ *  [`Self::LobbyDisconnected`], whose sentence tells the reader to
+ *  reconnect.
+ */
+"lobbyNotInAndroidClient";
 
 /**  The parent this tournament feeds, where it feeds one. */
 export type FeedsInto = {
@@ -3604,6 +3611,68 @@ export type Game = {
 	teams: { [key in string]: string[] },
 	/**  SIM mod UID to display name, as reported by the lobby server. */
 	simMods: { [key in string]: string },
+};
+
+/**  An installed app the player can choose as the engine app. */
+export type GameAppCandidate = {
+	packageName: string,
+	label: string,
+	versionName: string,
+	/**
+	 *  Whether it offers the launcher contract, through which it takes
+	 *  replays.
+	 */
+	contract: boolean,
+	/**
+	 *  One of the engine apps the client knows by name. Trusts nothing: it
+	 *  only sorts it first.
+	 */
+	known: boolean,
+};
+
+/**  What the client can start in the engine app, and if not everything, why. */
+export type GameAppState =
+/**  The player has chosen no engine app. */
+"notChosen" |
+/**  The chosen app is no longer installed. */
+"missing" |
+/**
+ *  The chosen app is now signed by another certificate than when it was
+ *  chosen: it is never started until the player chooses it again.
+ */
+"signerChanged" |
+/**
+ *  Offline games only: the app takes no replays from another app (no
+ *  launcher contract).
+ */
+"noContract" |
+/**
+ *  Offline games only: the app has the launcher contract but does not
+ *  accept this client's signature.
+ */
+"refusesClient" |
+/**  Replays and offline games. */
+"ready";
+
+/**
+ *  The engine app on this device, as the Android client finds it: an
+ *  Android port of the game that the player downloads, installs and chooses
+ *  in Settings at their own risk, and that the client starts for replays and
+ *  offline games. The desktop has none.
+ */
+export type GameAppStatus = {
+	state: GameAppState,
+	/**  The chosen app's package name; empty while none is chosen. */
+	packageName: string,
+	/**  The chosen app's name on the device; empty when it is not installed. */
+	label: string,
+	/**  The chosen app's own version name; empty when it is not installed. */
+	versionName: string,
+	/**
+	 *  Whether a game runs in it now, as far as it says; false when it says
+	 *  nothing.
+	 */
+	gameRunning: boolean,
 };
 
 export type GameCacheInfo = {
@@ -5226,6 +5295,13 @@ export type LobbyCommand = { type: "connect" } | { type: "join"; payload: {
 { type: "terminateGame" } | { type: "disconnect" };
 
 export type LobbyEvent = { type: "connecting" } | { type: "connected" } |
+/**
+ *  This client has no lobby, with the reason: see
+ *  [`LobbyState::unavailable`].
+ */
+{ type: "unavailable"; payload: {
+	reason: LobbyUnavailable,
+} } |
 /**  Another tab asked for the host dialog, with this title. */
 { type: "hostPrepared"; payload: {
 	title: string,
@@ -5353,9 +5429,24 @@ export type LobbyState = {
 	 *  host's decision, and the existing dialog already asks for them properly.
 	 */
 	hostPrefill: string | null,
+	/**
+	 *  Why this client has no lobby to connect to, decided before any socket
+	 *  could open (`faf-app`'s `LobbyPort::unavailable`). While it is set the
+	 *  lobby stays disconnected and the way to connect is not offered.
+	 */
+	unavailable: LobbyUnavailable | null,
 };
 
 export type LobbyStatus = "disconnected" | "connecting" | "connected";
+
+/**  A reason this client has no lobby, for the page to say. */
+export type LobbyUnavailable =
+/**
+ *  The Android client, which watches replays and plays against the AI.
+ *  Joining FAF games, custom or matchmade, hosted or not, is the desktop
+ *  client's, and the Android build has no lobby connection at all.
+ */
+"notInAndroidClient";
 
 /**
  *  The preview art an installed map carries in its own folder.
