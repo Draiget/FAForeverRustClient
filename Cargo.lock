@@ -1174,7 +1174,7 @@ dependencies = [
 
 [[package]]
 name = "faf-app"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1204,7 +1204,7 @@ dependencies = [
 
 [[package]]
 name = "faf-domain"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1215,7 +1215,7 @@ dependencies = [
 
 [[package]]
 name = "faf-ipc"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "faf-domain",
  "serde",
@@ -1227,7 +1227,7 @@ dependencies = [
 
 [[package]]
 name = "faforever-rust-client"
-version = "1.0.2"
+version = "1.1.0"
 dependencies = [
  "faf-app",
  "faf-domain",
