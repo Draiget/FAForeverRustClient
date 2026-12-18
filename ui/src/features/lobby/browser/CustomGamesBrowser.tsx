@@ -1,4 +1,5 @@
 import { useForegroundInterval } from "../../../shared/hooks/useForegroundInterval";
+import { noteServerTimestamps, serverNow } from "../../../shared/format/serverClock";
 import { useOverlayLayer } from "../../../design-system/useOverlayLayer";
 import { restoreFocus } from "../../../design-system/overlayStack";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -34,6 +35,12 @@ interface Props {
   empty?: ReactNode;
 }
 
+/** The server's time, after learning from these lobbies' `hosted_at`. */
+function serverNowFor(games: readonly Game[]): number {
+  noteServerTimestamps(games.map((game) => game.hostedAt));
+  return serverNow();
+}
+
 type ContextMenu = { game: Game; x: number; y: number };
 
 export function CustomGamesBrowser({
@@ -50,9 +57,11 @@ export function CustomGamesBrowser({
   useLocale();
   // The clock the tiles' ages are read against: once a minute, and again
   // whenever the list changes, so a lobby that has just opened is never
-  // measured against a clock that stopped while the window slept (#822).
-  const [clock, setClock] = useState(() => ({ games, now: Date.now() }));
-  if (clock.games !== games) setClock({ games, now: Date.now() });
+  // measured against a clock that stopped while the window slept (#822). The
+  // clock is the server's, as far as its lobbies tell: a PC clock that runs
+  // behind put young lobbies in the future, and they all read "Now" (#836).
+  const [clock, setClock] = useState(() => ({ games, now: serverNowFor(games) }));
+  if (clock.games !== games) setClock({ games, now: serverNowFor(games) });
   const now = clock.now;
   const [previewSnapshot, setInternalPreviewGame] = useState<Game | null>(null);
   // Followed through the list while open, so a map the host changes shows
@@ -77,7 +86,7 @@ export function CustomGamesBrowser({
   const foeLogins = useAppStore((state) => state.state.social.foes);
   const foeSet = useMemo(() => friendKeys(foeLogins), [foeLogins]);
 
-  useForegroundInterval(() => setClock((current) => ({ ...current, now: Date.now() })), 60_000, true);
+  useForegroundInterval(() => setClock((current) => ({ ...current, now: serverNow() })), 60_000, true);
 
   useOverlayLayer(contextMenu !== null, () => {
     setContextMenu(null);

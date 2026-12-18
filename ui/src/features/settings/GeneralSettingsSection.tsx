@@ -4,6 +4,8 @@ import type {
   GeneralPreferencesPatch,
   EventsPreferencesPatch,
   FilterMemory,
+  NavigationBackKey,
+  NavigationPreferences,
 } from "../../ipc/bindings";
 import { Button } from "../../design-system/Button";
 import { ipc } from "../../ipc/client";
@@ -13,6 +15,7 @@ import { LOCALES, LOCALE_KEYS, type Locale } from "../../i18n";
 import { useTranslation } from "../../i18n/useTranslation";
 import { TABS } from "../nav/tabs";
 import { filterMemoryChanged } from "../../shared/filterMemory";
+import { resolveNavigation } from "../nav/useNavigationInput";
 
 const FILTER_MEMORY: FilterMemory[] = ["never", "session", "restart"];
 
@@ -44,8 +47,14 @@ const save = (patch: GeneralPreferencesPatch) =>
 const saveEvents = (patch: EventsPreferencesPatch) =>
   ipc.send({ kind: "Settings", command: { type: "patchEvents", payload: { patch } } });
 
+const BACK_KEYS: NavigationBackKey[] = ["escape", "backspace", "none"];
+
 export function GeneralSettingsSection() {
   const preferences = useAppStore((state) => state.state.settings.general);
+  // Saved whole: the group is one value in the patch (issue 840).
+  const navigation = resolveNavigation(preferences.navigation);
+  const saveNavigation = (change: Partial<NavigationPreferences>) =>
+    void save({ navigation: { ...navigation, ...change } });
   const events = useAppStore((state) => state.state.settings.events);
   const { t, locale, setLocale } = useTranslation();
 
@@ -107,6 +116,41 @@ export function GeneralSettingsSection() {
         >
           {FILTER_MEMORY.map((memory) => (
             <option key={memory} value={memory}>{t(`settings.general.filterMemory.${memory}`)}</option>
+          ))}
+        </select>
+      </SettingRow>
+
+      {/* Back and forward through the client (issue 840). */}
+      <SettingRow label={t("settings.general.navigation.mouseButtons.label")} hint={t("settings.general.navigation.mouseButtons.hint")}>
+        <SettingsSwitch
+          checked={navigation.mouseButtons}
+          onChange={(checked) => saveNavigation({ mouseButtons: checked })}
+          label={t("settings.general.navigation.mouseButtons.label")}
+        />
+      </SettingRow>
+      <SettingRow label={t("settings.general.navigation.mouseGestures.label")} hint={t("settings.general.navigation.mouseGestures.hint")}>
+        <SettingsSwitch
+          checked={navigation.mouseGestures}
+          onChange={(checked) => saveNavigation({ mouseGestures: checked })}
+          label={t("settings.general.navigation.mouseGestures.label")}
+        />
+      </SettingRow>
+      <SettingRow label={t("settings.general.navigation.cycleTabs.label")} hint={t("settings.general.navigation.cycleTabs.hint")}>
+        <SettingsSwitch
+          checked={navigation.cycleTabs}
+          onChange={(checked) => saveNavigation({ cycleTabs: checked })}
+          label={t("settings.general.navigation.cycleTabs.label")}
+        />
+      </SettingRow>
+      <SettingRow label={t("settings.general.navigation.backKey.label")} hint={t("settings.general.navigation.backKey.hint")}>
+        <select
+          className="settings-select"
+          value={navigation.backKey}
+          onChange={(event) => saveNavigation({ backKey: event.target.value as NavigationBackKey })}
+          aria-label={t("settings.general.navigation.backKey.label")}
+        >
+          {BACK_KEYS.map((key) => (
+            <option key={key} value={key}>{t(`settings.general.navigation.backKey.${key}`)}</option>
           ))}
         </select>
       </SettingRow>

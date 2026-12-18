@@ -302,23 +302,25 @@ impl SessionState {
         self.away.contains(&nick.to_ascii_lowercase())
     }
 
-    /// A channel's members as the client shows them: everyone but the away.
+    /// A channel's members as the client shows them: everyone, the away
+    /// marked as such (issue 835; they were left out entirely until then).
     fn visible_users(&self, channel: &str) -> Vec<ChatUser> {
         self.rosters
             .get(channel)
             .map(|roster| {
                 roster
                     .iter()
-                    .filter(|(name, _)| !self.is_away(name))
-                    .map(|(name, elevation)| ChatUser::new(name, elevation))
+                    .map(|(name, elevation)| {
+                        ChatUser::new(name, elevation).with_away(self.is_away(name))
+                    })
                     .collect()
             })
             .unwrap_or_default()
     }
 
-    /// Mark `nick` away or back, and say so in every channel it is in: it
-    /// leaves the list when it goes, quietly, and comes back with its
-    /// elevation. Nothing is emitted when nothing changed.
+    /// Mark `nick` away or back, and say so in every channel it is in, quietly:
+    /// the member is sent again with the new mark. Nothing is emitted when
+    /// nothing changed.
     fn set_away(&mut self, nick: &str, away: bool) -> Vec<Effect> {
         let key = nick.to_ascii_lowercase();
         let changed = if away {
@@ -332,19 +334,11 @@ impl SessionState {
         self.channels_with(nick)
             .into_iter()
             .map(|channel| {
-                let update = if away {
-                    ChatUpdate::UserLeft {
-                        channel,
-                        user: nick.to_string(),
-                    }
-                } else {
-                    let elevation = self.rosters[&channel][nick].clone();
-                    ChatUpdate::UserJoined {
-                        channel,
-                        user: ChatUser::new(nick, &elevation),
-                    }
-                };
-                Effect::Emit(update)
+                let elevation = self.rosters[&channel][nick].clone();
+                Effect::Emit(ChatUpdate::UserJoined {
+                    channel,
+                    user: ChatUser::new(nick, &elevation).with_away(away),
+                })
             })
             .collect()
     }
@@ -943,9 +937,10 @@ mod tests {
     }
 
     /// Issue 743: FAF's chat server keeps a disconnected player in the
-    /// channel, marked away. WHO finds those already gone when we join.
+    /// channel, marked away. WHO finds those already gone when we join, and
+    /// they are listed as away (issue 835).
     #[test]
-    fn players_away_when_we_join_are_left_out_of_the_list() {
+    fn players_away_when_we_join_are_marked_away() {
         let mut state = registered();
         state.caps.insert("away-notify".into());
         run(&mut state, ":srv 353 Ada = #aeolus :@Bob Cid Dee");
@@ -960,13 +955,22 @@ mod tests {
         run(&mut state, ":srv 352 Ada #aeolus u h srv Cid G :0 Cid");
         run(&mut state, ":srv 352 Ada #aeolus u h srv Dee H :0 Dee");
         let done = run(&mut state, ":srv 315 Ada #aeolus :End of WHO list");
-        assert_eq!(names(emitted(&done)[0]), vec!["Bob", "Dee"]);
+        assert_eq!(names(emitted(&done)[0]), vec!["Bob", "Cid", "Dee"]);
+        let ChatUpdate::Users { users, .. } = emitted(&done)[0] else {
+            unreachable!()
+        };
+        let away: Vec<&str> = users
+            .iter()
+            .filter(|user| user.away)
+            .map(|user| user.name.as_str())
+            .collect();
+        assert_eq!(away, vec!["Cid"]);
         // The server's view is kept whole, for when Cid comes back.
         assert_eq!(state.rosters["#aeolus"].len(), 3);
     }
 
     #[test]
-    fn going_away_leaves_the_list_and_coming_back_returns_to_it() {
+    fn going_away_and_coming_back_change_the_mark() {
         let mut state = registered();
         state.caps.insert("away-notify".into());
         run(&mut state, ":srv 353 Ada = #aeolus :@Bob Cid");
@@ -975,9 +979,9 @@ mod tests {
         let gone = run(&mut state, ":Bob!u@h AWAY :User is currently disconnected");
         assert_eq!(
             emitted(&gone),
-            vec![&ChatUpdate::UserLeft {
+            vec![&ChatUpdate::UserJoined {
                 channel: "#aeolus".into(),
-                user: "Bob".into(),
+                user: ChatUser::new("Bob", "@").with_away(true),
             }]
         );
         // Quietly: a disconnect is not a line in the conversation.

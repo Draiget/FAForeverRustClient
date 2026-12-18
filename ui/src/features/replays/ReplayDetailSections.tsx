@@ -17,7 +17,7 @@ import type { mapSize } from "../../shared/mapPresentation";
 import { openReviews } from "../../shared/openReviews";
 import { requestModVaultFocus } from "../../shared/modVaultFocus";
 import { useAppStore } from "../../store/store";
-import { ReplayDetailRoster, type KnownAvatar } from "./ReplayRoster";
+import { ReplayDetailRoster, type KnownAvatar, type SideNames } from "./ReplayRoster";
 import { useHasReplayNote } from "./ReplayNotesEditor";
 import type { GeneratorProgress } from "./replayDetailPresentation";
 import type { GameRating } from "./useGameRating";
@@ -181,6 +181,7 @@ export const ReplayDetailLineup = memo(function ReplayDetailLineup({
   notRated,
   teams,
   onPlayerMenu,
+  sideNames,
 }: {
   /** The section's accessible name: teams and players, or just "Lineup". */
   lineupSummary: string;
@@ -190,6 +191,8 @@ export const ReplayDetailLineup = memo(function ReplayDetailLineup({
   notRated: string | null;
   teams: ReplayTeams;
   onPlayerMenu?: PlayerMenuOpener;
+  /** A matchmaker game's side names (issue 837); see `SideNames`. */
+  sideNames?: SideNames;
 }) {
   const { t } = useTranslation();
   const socialPlayers = useAppStore((state) => state.state.social.players);
@@ -240,6 +243,7 @@ export const ReplayDetailLineup = memo(function ReplayDetailLineup({
           avatarByLogin={avatarByLogin}
           onPlayerMenu={onPlayerMenu}
           titlesAbove
+          sideNames={sideNames}
         />
       ) : (
         <p className="replay-detail-empty muted">{t("replays.detail.noLineup")}</p>

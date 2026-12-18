@@ -178,6 +178,32 @@ struct GeneratorRun {
     child: tokio::process::Child,
     lines: tokio::io::Split<BufReader<tokio::process::ChildStdout>>,
     names: Vec<String>,
+    /// The last line the generator printed that was not blank: what a run
+    /// that fails without a word on stderr said last (issue 842).
+    last_output: Option<String>,
+}
+
+/// What a failed run is reported with (issue 842).
+///
+/// The generator's first stderr line is its actual complaint ("Spawn Count
+/// `5` not a multiple of Num Teams `2`"); everything after it is the usage
+/// dump, which would bury it. A run can also fail with nothing on stderr: a
+/// JVM that crashes writes its report to stdout, and an exception the
+/// generator catches itself is printed there too. That was reported to
+/// players as "no detail", so they had nothing to pass on; the last thing it
+/// printed and its exit code are.
+fn failure_detail(stderr: &str, last_output: Option<&str>, code: Option<i32>) -> String {
+    let exit = code.map_or_else(
+        || "it was stopped".to_string(),
+        |code| format!("exit code {code}"),
+    );
+    if let Some(first) = stderr.lines().map(str::trim).find(|line| !line.is_empty()) {
+        return first.to_string();
+    }
+    match last_output {
+        Some(line) => format!("{line} ({exit})"),
+        None => format!("no output ({exit})"),
+    }
 }
 
 /// Add the map names in one line of generator output to `names`, once each.
@@ -195,6 +221,10 @@ pub struct MapGeneratorConfig {
     pub releases_url: String,
     /// `{version}`-templated download URL for the release asset.
     pub download_url_format: String,
+    /// `{version}`-templated download URL of the standalone build for this
+    /// platform, or `None` where there is none this client can unpack: see
+    /// [`GeneratorProgram`].
+    pub native_download_url_format: Option<String>,
     /// `java` executable. Shared convention with the ICE adapter's
     /// `FAF_JAVA_PATH`, since both need a JVM. `None` follows Settings.
     pub java_path: Option<String>,
@@ -223,6 +253,7 @@ impl MapGeneratorConfig {
                 "FAF_MAP_GENERATOR_DOWNLOAD_URL",
                 "https://github.com/FAForever/Neroxis-Map-Generator/releases/download/{version}/NeroxisGen_{version}.jar",
             ),
+            native_download_url_format: native_download_url_format(),
             // Not resolved here. The generator is built while the client
             // starts, before Settings has been read, so a folder taken now is
             // the default one: a player with their vault somewhere else had
@@ -250,6 +281,17 @@ impl MapGeneratorConfig {
     pub(crate) fn maps_dir(&self) -> PathBuf {
         self.maps_dir.clone().unwrap_or_else(user_maps_dir)
     }
+}
+
+/// Where the standalone build for this platform is published, if this client
+/// can run it: see [`GeneratorProgram`].
+fn native_download_url_format() -> Option<String> {
+    cfg!(all(windows, target_arch = "x86_64")).then(|| {
+        crate::infra::dev_env_or(
+            "FAF_MAP_GENERATOR_NATIVE_DOWNLOAD_URL",
+            "https://github.com/FAForever/Neroxis-Map-Generator/releases/download/{version}/neroxis-generator-windows-{version}.zip",
+        )
+    })
 }
 
 /// The supported generator-version window, overridable per deployment.
@@ -337,6 +379,10 @@ pub struct NeroxisMapGenerator {
     /// find the file specified", having also fetched the same twenty-four
     /// megabytes twice.
     installing: Arc<tokio::sync::Mutex<()>>,
+    /// Releases whose standalone build could not be installed in this
+    /// session. They run from the JAR instead, without asking GitHub again
+    /// for an archive that just failed.
+    native_unavailable: Arc<std::sync::Mutex<Vec<GeneratorVersion>>>,
     /// The last release list and when it arrived. Guarded rather than atomic
     /// because the lock is held across the fetch itself: two commands asking
     /// at once should cost one round trip, not two.
@@ -363,6 +409,7 @@ impl NeroxisMapGenerator {
             active_runs: Arc::new(std::sync::Mutex::new(Vec::new())),
             generation: Arc::new(tokio::sync::Mutex::new(())),
             installing: Arc::new(tokio::sync::Mutex::new(())),
+            native_unavailable: Arc::new(std::sync::Mutex::new(Vec::new())),
             releases: Arc::new(tokio::sync::Mutex::new(None)),
             show_window: Arc::new(AtomicBool::new(false)),
             parallel_instances: Arc::new(AtomicU32::new(0)),
@@ -391,6 +438,7 @@ impl NeroxisMapGenerator {
             active_runs: Arc::clone(&self.active_runs),
             generation: Arc::clone(&self.generation),
             installing: Arc::clone(&self.installing),
+            native_unavailable: Arc::clone(&self.native_unavailable),
             releases: Arc::clone(&self.releases),
             show_window: Arc::clone(&self.show_window),
             parallel_instances: Arc::clone(&self.parallel_instances),
@@ -436,28 +484,36 @@ impl NeroxisMapGenerator {
         }
     }
 
-    /// Download the generator JAR if it isn't cached, reporting progress.
+    /// The generator release `version`, installed if it is not yet, as the
+    /// program that runs it: the standalone build where this platform has one
+    /// (see [`GeneratorProgram`]), otherwise the JAR.
     ///
-    /// Writes to a temporary file and renames on completion, so an interrupted
-    /// download can never leave a truncated JAR that later "exists" and fails
-    /// to run.
-    async fn ensure_jar(
+    /// Every download goes to a temporary file that is renamed on completion,
+    /// so an interrupted one never leaves a truncated JAR or archive that later
+    /// "exists" and fails to run.
+    async fn ensure_program(
         &self,
         version: GeneratorVersion,
         progress: &mpsc::Sender<GeneratorUpdate>,
-    ) -> Result<PathBuf, String> {
-        self.ensure_jar_inner(version, progress, None).await
+    ) -> Result<GeneratorProgram, String> {
+        self.ensure_program_inner(version, progress, None).await
     }
 
-    async fn ensure_jar_inner(
+    async fn ensure_program_inner(
         &self,
         version: GeneratorVersion,
         progress: &mpsc::Sender<GeneratorUpdate>,
         cancel: Option<&CancelSignal>,
-    ) -> Result<PathBuf, String> {
-        let target = self.jar_path(version);
-        if target.is_file() {
-            return Ok(target);
+    ) -> Result<GeneratorProgram, String> {
+        if let Some(launcher) = self.installed_native(version) {
+            return Ok(GeneratorProgram::Native(launcher));
+        }
+        let jar = self.jar_path(version);
+        // A JAR already here does not stop the standalone build from being
+        // fetched once: that build is the one that runs without a Java of the
+        // player's own (issue 842).
+        if !self.wants_native(version) && jar.is_file() {
+            return Ok(GeneratorProgram::Jar(jar));
         }
         let _installing = tokio::select! {
             biased;
@@ -465,14 +521,121 @@ impl NeroxisMapGenerator {
             lease = self.installing.lock() => lease,
         };
         // Whoever held the lock may have been fetching exactly this release.
-        if target.is_file() {
-            return Ok(target);
+        if let Some(launcher) = self.installed_native(version) {
+            return Ok(GeneratorProgram::Native(launcher));
         }
+        if self.wants_native(version) {
+            match self.install_native(version, progress, cancel).await {
+                Ok(launcher) => return Ok(GeneratorProgram::Native(launcher)),
+                Err(error) if cancel.is_some_and(|signal| signal.is_raised()) => return Err(error),
+                Err(error) => {
+                    tracing::warn!(%version, %error, "the standalone map generator could not be installed; running the JAR");
+                    self.log_line(&format!(
+                        "--- standalone generator {version} unavailable, using the JAR: {error}"
+                    ))
+                    .await;
+                    self.native_unavailable.lock_or_recover().push(version);
+                }
+            }
+        }
+        if !jar.is_file() {
+            let url = self
+                .config
+                .download_url_format
+                .replace("{version}", &version.to_string());
+            self.download_release_file(&url, &jar, version, progress, cancel)
+                .await?;
+        }
+        Ok(GeneratorProgram::Jar(jar))
+    }
 
+    /// Where the standalone build of `version` is unpacked. The same folder
+    /// name the Java client uses, so a generator folder shared with it holds
+    /// one copy of each release.
+    fn native_dir(&self, version: GeneratorVersion) -> PathBuf {
+        self.config
+            .generator_dir()
+            .join(format!("neroxis-generator_{version}"))
+    }
+
+    /// The standalone build's launcher, if that build is installed and this
+    /// platform runs it.
+    fn installed_native(&self, version: GeneratorVersion) -> Option<PathBuf> {
+        self.config.native_download_url_format.as_ref()?;
+        let launcher = self.native_dir(version).join(NATIVE_LAUNCHER);
+        launcher.is_file().then_some(launcher)
+    }
+
+    /// Whether to try the standalone build of `version` before the JAR.
+    fn wants_native(&self, version: GeneratorVersion) -> bool {
+        self.config.native_download_url_format.is_some()
+            && version >= MIN_NATIVE_VERSION
+            && !self.native_unavailable.lock_or_recover().contains(&version)
+    }
+
+    /// Download the standalone build of `version` and unpack it into
+    /// [`Self::native_dir`], returning its launcher.
+    ///
+    /// Unpacked through the same checks as a vault archive (bounded size, no
+    /// links, no path out of the folder) into staging that is renamed into
+    /// place, so a failure leaves no half-installed generator behind.
+    async fn install_native(
+        &self,
+        version: GeneratorVersion,
+        progress: &mpsc::Sender<GeneratorUpdate>,
+        cancel: Option<&CancelSignal>,
+    ) -> Result<PathBuf, String> {
         let url = self
             .config
-            .download_url_format
+            .native_download_url_format
+            .as_deref()
+            .ok_or_else(|| "this platform has no standalone map generator".to_string())?
             .replace("{version}", &version.to_string());
+        let dir = self.native_dir(version);
+        let archive = self
+            .config
+            .generator_dir()
+            .join(format!("neroxis-generator_{version}.zip"));
+        self.download_release_file(&url, &archive, version, progress, cancel)
+            .await?;
+        // A folder an earlier install left without its launcher.
+        if tokio::fs::try_exists(&dir).await.unwrap_or(false) {
+            let _ = tokio::fs::remove_dir_all(&dir).await;
+        }
+        let (from, to) = (archive.clone(), dir.clone());
+        let unpacked = tokio::task::spawn_blocking(move || {
+            crate::infra::vault_install::install_flat_archive_from_file(
+                &from,
+                &to,
+                "map generator archive",
+                |staged| {
+                    if staged.join(NATIVE_LAUNCHER).is_file() {
+                        Ok(())
+                    } else {
+                        Err(format!(
+                            "the map generator archive has no {NATIVE_LAUNCHER}"
+                        ))
+                    }
+                },
+            )
+        })
+        .await
+        .map_err(|error| format!("could not unpack the map generator: {error}"))
+        .and_then(|result| result);
+        let _ = tokio::fs::remove_file(&archive).await;
+        unpacked?;
+        Ok(dir.join(NATIVE_LAUNCHER))
+    }
+
+    /// Download one release file to `target`, reporting progress.
+    async fn download_release_file(
+        &self,
+        url: &str,
+        target: &Path,
+        version: GeneratorVersion,
+        progress: &mpsc::Sender<GeneratorUpdate>,
+        cancel: Option<&CancelSignal>,
+    ) -> Result<(), String> {
         // `try_send`, not `send`: a progress frame must never be able to block
         // the download it is reporting on. With an awaited send, a caller that
         // holds a receiver without draining it (an option query, a preflight,
@@ -489,7 +652,7 @@ impl NeroxisMapGenerator {
         let response = tokio::select! {
             biased;
             () = cancelled(cancel) => return Err("map generation cancelled".into()),
-            response = self.http.get(&url).send() => response,
+            response = self.http.get(url).send() => response,
         }
         .map_err(|e| {
             format!(
@@ -579,7 +742,7 @@ impl NeroxisMapGenerator {
             let _ = tokio::fs::remove_file(&temp).await;
             return Err(format!("could not install the generator: {error}"));
         }
-        Ok(target)
+        Ok(())
     }
 
     /// Give up on a run that has exceeded its deadline, and return the error.
@@ -621,10 +784,11 @@ impl NeroxisMapGenerator {
     async fn run_generator(
         &self,
         version: GeneratorVersion,
-        jar: &Path,
+        program: &GeneratorProgram,
         args: Vec<String>,
         progress: &mpsc::Sender<GeneratorUpdate>,
     ) -> RunOutcome {
+        let args = program.run_args(version, args, &self.config.maps_dir());
         if let Err(e) = tokio::fs::create_dir_all(self.config.maps_dir()).await {
             return RunOutcome::Failed(format!("could not create the maps directory: {e}"));
         }
@@ -649,14 +813,12 @@ impl NeroxisMapGenerator {
         }
         self.log_line(&header).await;
 
-        let mut command = Command::new(self.config.java_path());
+        // The JAR writes into its working directory, the maps folder; the
+        // standalone build was told where by `run_args`.
+        let java_path = self.config.java_path();
+        let mut command = program.command(&java_path, &self.config.maps_dir());
         command
-            .args(jvm_options(jar))
-            .arg("-jar")
-            .arg(jar)
             .args(&args)
-            // The generator writes into its working directory.
-            .current_dir(self.config.maps_dir())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
@@ -665,12 +827,7 @@ impl NeroxisMapGenerator {
         crate::infra::hide_console(&mut command);
         let mut child = match command.spawn() {
             Ok(child) => child,
-            Err(e) => {
-                return RunOutcome::Failed(format!(
-                "could not start the map generator ({}): {e}. Java is required to generate maps.",
-                self.config.java_path()
-            ))
-            }
+            Err(e) => return RunOutcome::Failed(program.start_failure(&java_path, &e)),
         };
 
         let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
@@ -681,6 +838,7 @@ impl NeroxisMapGenerator {
             child,
             lines: BufReader::new(stdout).split(b'\n'),
             names: Vec::new(),
+            last_output: None,
         };
 
         // Drain stderr concurrently. The generator prints usage help there on a
@@ -745,6 +903,10 @@ impl NeroxisMapGenerator {
                     }
                     self.log_line(&line).await;
                     note_map_names(&mut run.names, &line);
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() {
+                        run.last_output = Some(trimmed.chars().take(200).collect());
+                    }
                     // The generator's own output is the only progress signal.
                     let _ = progress
                         .send(GeneratorUpdate::Status(GeneratorStatus::Generating {
@@ -799,10 +961,7 @@ impl NeroxisMapGenerator {
         // From here the generator has exited, so what it left of a failed run
         // can be cleared straight away.
         if !status.success() {
-            // The generator's first stderr line is its actual complaint
-            // ("Spawn Count `5` not a multiple of Num Teams `2`"); everything
-            // after it is the usage dump, which would bury it.
-            let detail = errors.lines().next().unwrap_or("no detail").to_string();
+            let detail = failure_detail(&errors, run.last_output.as_deref(), status.code());
             return RunOutcome::Failed(format!("the map generator failed: {detail}"));
         }
         if run.names.is_empty() {
@@ -833,22 +992,19 @@ impl NeroxisMapGenerator {
     /// a non-zero exit (the message is on stderr, and it is the useful part).
     async fn run_query(
         &self,
-        jar: &Path,
+        program: &GeneratorProgram,
         args: &[&str],
         limit: Duration,
     ) -> Result<String, String> {
-        let mut command = Command::new(self.config.java_path());
+        // None of these queries writes anything, but a release that does not
+        // know the flag it was given answers by generating a map into its
+        // working directory. Beside the generator that is at least findable;
+        // in the client's own working directory it is litter nobody would
+        // connect to the map generator.
+        let java_path = self.config.java_path();
+        let mut command = program.command(&java_path, &self.config.generator_dir());
         command
-            .args(jvm_options(jar))
-            .arg("-jar")
-            .arg(jar)
             .args(args)
-            // None of these queries writes anything, but a release that
-            // does not know the flag it was given answers by generating a
-            // map into its working directory. Beside the JAR that is at
-            // least findable; in the client's own working directory it is
-            // litter nobody would connect to the map generator.
-            .current_dir(self.config.generator_dir())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         // Never windowed: these run while the dialog is being filled in, and
@@ -857,12 +1013,7 @@ impl NeroxisMapGenerator {
         let output = tokio::time::timeout(limit, command.output())
             .await
             .map_err(|_| "the map generator did not answer in time".to_string())?
-            .map_err(|e| {
-                format!(
-                "could not start the map generator ({}): {e}. Java is required to generate maps.",
-                self.config.java_path()
-            )
-            })?;
+            .map_err(|e| program.start_failure(&java_path, &e))?;
 
         if output.status.success() {
             return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
@@ -1275,7 +1426,10 @@ impl NeroxisMapGenerator {
                 fallback_seed(),
             )));
         }
-        let jar = fail!(self.ensure_jar_inner(version, tx, Some(&self.cancel)).await);
+        let program = fail!(
+            self.ensure_program_inner(version, tx, Some(&self.cancel))
+                .await
+        );
         // A cancellation arriving during the download should stop us here
         // rather than starting a JVM nobody is waiting for.
         if self.is_cancelled() {
@@ -1283,7 +1437,7 @@ impl NeroxisMapGenerator {
         }
         if runs.len() == 1 {
             let args = runs.pop().unwrap_or_default();
-            return self.run_generator(version, &jar, args, tx).await;
+            return self.run_generator(version, &program, args, tx).await;
         }
 
         // Several at once, as many as the player allowed or the computer can
@@ -1303,7 +1457,7 @@ impl NeroxisMapGenerator {
         let mut runs = runs.into_iter();
         let mut running = FuturesUnordered::new();
         for args in runs.by_ref().take(limit) {
-            running.push(self.run_generator(version, &jar, args, tx));
+            running.push(self.run_generator(version, &program, args, tx));
         }
         let mut maps = Vec::new();
         let mut failure = None;
@@ -1322,7 +1476,7 @@ impl NeroxisMapGenerator {
             // would still be writing into staging while it is removed.
             if failure.is_none() && !cancelled {
                 if let Some(args) = runs.next() {
-                    running.push(self.run_generator(version, &jar, args, tx));
+                    running.push(self.run_generator(version, &program, args, tx));
                 }
             }
         }
@@ -1359,7 +1513,7 @@ impl NeroxisMapGenerator {
             return Ok(String::new());
         }
         let (tx, _rx) = mpsc::channel(8);
-        let jar = self.ensure_jar(version, &tx).await?;
+        let program = self.ensure_program(version, &tx).await?;
 
         let mut args = map_generator::build_arguments(
             version,
@@ -1375,7 +1529,9 @@ impl NeroxisMapGenerator {
         args.push("--parse".to_string());
 
         let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
-        let stdout = self.run_query(&jar, &borrowed, PREFLIGHT_TIMEOUT).await?;
+        let stdout = self
+            .run_query(&program, &borrowed, PREFLIGHT_TIMEOUT)
+            .await?;
         parse_map_name_from_json(&stdout)
             .ok_or_else(|| "the map generator did not report a map name".to_string())
     }
@@ -1548,6 +1704,114 @@ fn strip_ansi(line: &str) -> String {
 /// [`strip_ansi`] over a whole multi-line block.
 fn strip_ansi_block(text: &str) -> String {
     text.lines().map(strip_ansi).collect::<Vec<_>>().join("\n")
+}
+
+/// The first release published with a standalone build beside its JAR.
+const MIN_NATIVE_VERSION: GeneratorVersion = GeneratorVersion {
+    major: 1,
+    minor: 22,
+    patch: 0,
+};
+
+/// The standalone build's launcher, at the top of its archive.
+const NATIVE_LAUNCHER: &str = "neroxis-generator.exe";
+
+/// How a generator release is started (issue 842).
+///
+/// Since 1.22.0 every release is published twice: as the JAR, and as a
+/// standalone (jpackage) build that carries its own Java runtime and starts
+/// through its own launcher. The Java client runs the standalone build where
+/// there is one for the platform (its `NativeGeneratorPlatform`), and so does
+/// this one, on Windows x64. The Linux build is a `.tar.gz`, which nothing in
+/// this client's tree unpacks, so Linux, any other platform, and a release
+/// from before 1.22.0 run the JAR on a JVM, as every release did before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum GeneratorProgram {
+    /// A standalone build's launcher, in the folder it was unpacked into.
+    Native(PathBuf),
+    /// A JAR, run with `java -jar`.
+    Jar(PathBuf),
+}
+
+impl GeneratorProgram {
+    /// The command that starts this program, before its own arguments.
+    ///
+    /// The standalone build runs from its own folder, as the Java client runs
+    /// it: the launcher's configuration names the bundled runtime relative to
+    /// it. The JAR runs from `jar_cwd`.
+    fn command(&self, java_path: &str, jar_cwd: &Path) -> Command {
+        match self {
+            Self::Native(launcher) => {
+                let mut command = Command::new(launcher);
+                if let Some(folder) = launcher.parent() {
+                    command.current_dir(folder);
+                }
+                command
+            }
+            Self::Jar(jar) => {
+                let mut command = Command::new(java_path);
+                command
+                    .args(jvm_options(jar))
+                    .arg("-jar")
+                    .arg(jar)
+                    .current_dir(jar_cwd);
+                command
+            }
+        }
+    }
+
+    /// A generation run's arguments, for a program that writes into `maps_dir`.
+    ///
+    /// The JAR runs in the maps folder, so it writes there unasked and every
+    /// relative path in its arguments means a place in there. The standalone
+    /// build runs in its own folder, so it is told: a relative output or
+    /// preview path is made absolute against the maps folder, and a run that
+    /// names no output folder is given that one.
+    fn run_args(
+        &self,
+        version: GeneratorVersion,
+        mut args: Vec<String>,
+        maps_dir: &Path,
+    ) -> Vec<String> {
+        if matches!(self, Self::Jar(_)) {
+            return args;
+        }
+        let mut names_output = false;
+        let mut index = 0;
+        while index < args.len() {
+            let flag = args[index].as_str();
+            let is_output = flag == "--out-path" || flag == "--folder-path";
+            if is_output || flag == "--preview-path" {
+                names_output |= is_output;
+                if let Some(value) = args.get_mut(index + 1) {
+                    if Path::new(value.as_str()).is_relative() {
+                        *value = maps_dir.join(value.as_str()).to_string_lossy().into_owned();
+                    }
+                }
+                index += 2;
+            } else {
+                index += 1;
+            }
+        }
+        if !names_output {
+            args.push(version.output_path_flag().to_string());
+            args.push(maps_dir.to_string_lossy().into_owned());
+        }
+        args
+    }
+
+    /// What failed to start, for the error that says so.
+    fn start_failure(&self, java_path: &str, error: &std::io::Error) -> String {
+        match self {
+            Self::Native(launcher) => format!(
+                "could not start the map generator ({}): {error}",
+                launcher.display()
+            ),
+            Self::Jar(_) => format!(
+                "could not start the map generator ({java_path}): {error}. Java is required to generate maps."
+            ),
+        }
+    }
 }
 
 /// The JVM's own options, in front of `-jar`, for every run of the generator
@@ -1798,9 +2062,9 @@ impl MapGeneratorPort for NeroxisMapGenerator {
         // dialog looking hung.
         let (fallback, _drain) = mpsc::channel(8);
         let tx = progress.unwrap_or(fallback);
-        let jar = self.ensure_jar(ver, &tx).await?;
+        let program = self.ensure_program(ver, &tx).await?;
         let stdout = self
-            .run_query(&jar, &[query.flag()], OPTION_QUERY_TIMEOUT)
+            .run_query(&program, &[query.flag()], OPTION_QUERY_TIMEOUT)
             .await?;
 
         let values = map_generator::parse_option_list(&stdout);
@@ -1817,11 +2081,11 @@ impl MapGeneratorPort for NeroxisMapGenerator {
     async fn help(&self, version: Option<String>) -> Result<String, String> {
         let ver = self.resolve_version(version.as_deref()).await?;
         let (tx, _rx) = mpsc::channel(8);
-        let jar = self.ensure_jar(ver, &tx).await?;
+        let program = self.ensure_program(ver, &tx).await?;
         // `--help` exits non-zero on some picocli versions, so the stderr path
         // of `run_query` is a legitimate success here too.
         match self
-            .run_query(&jar, &["--help"], OPTION_QUERY_TIMEOUT)
+            .run_query(&program, &["--help"], OPTION_QUERY_TIMEOUT)
             .await
         {
             Ok(text) => Ok(strip_ansi_block(&text)),
@@ -2217,7 +2481,7 @@ mod tests {
         let (tx, _rx) = mpsc::channel(32);
         let task = tokio::spawn(async move {
             generator
-                .ensure_jar_inner(version, &tx, Some(&generator.cancel))
+                .ensure_program_inner(version, &tx, Some(&generator.cancel))
                 .await
         });
         tokio::time::timeout(Duration::from_secs(3), async {
@@ -2245,10 +2509,81 @@ mod tests {
         let _ = server.await;
     }
 
+    #[test]
+    fn the_standalone_build_is_told_where_the_maps_go() {
+        let version = GeneratorVersion::parse("1.22.2").unwrap();
+        let maps = Path::new("maps");
+        let native = GeneratorProgram::Native(PathBuf::from(
+            "generators/neroxis-generator_1.22.2/neroxis-generator.exe",
+        ));
+        let jar = GeneratorProgram::Jar(PathBuf::from("generators/MapGenerator_1.22.2.jar"));
+        let named = vec![
+            "--map-name".to_string(),
+            "neroxis_map_generator_1.22.2_abc".to_string(),
+        ];
+
+        // The JAR runs in the maps folder and is left alone.
+        assert_eq!(jar.run_args(version, named.clone(), maps), named);
+        // The standalone build runs in its own folder, so it is told.
+        assert_eq!(
+            native.run_args(version, named.clone(), maps),
+            [
+                named.clone(),
+                vec!["--out-path".into(), maps.to_string_lossy().into_owned()]
+            ]
+            .concat()
+        );
+        // A relative output path, which a staged run sets to ".", is made
+        // absolute against the maps folder rather than the launcher's.
+        let staged = vec![
+            "--out-path".to_string(),
+            ".".to_string(),
+            "--preview-path".to_string(),
+            "previews".to_string(),
+        ];
+        assert_eq!(
+            native.run_args(version, staged, maps),
+            vec![
+                "--out-path".to_string(),
+                maps.join(".").to_string_lossy().into_owned(),
+                "--preview-path".to_string(),
+                maps.join("previews").to_string_lossy().into_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_standalone_build_is_only_wanted_where_it_exists() {
+        let dir = temp_dir("native-wanted");
+        let jar_only = NeroxisMapGenerator::new(config(&dir));
+        let new = GeneratorVersion::parse("1.22.2").unwrap();
+        assert!(
+            !jar_only.wants_native(new),
+            "no standalone build on this platform"
+        );
+
+        let native = NeroxisMapGenerator::new(MapGeneratorConfig {
+            native_download_url_format: Some("http://localhost/{version}.zip".into()),
+            ..config(&dir)
+        });
+        assert!(native.wants_native(new));
+        assert!(
+            !native.wants_native(GeneratorVersion::parse("1.21.0").unwrap()),
+            "no standalone build before 1.22.0"
+        );
+        native.native_unavailable.lock_or_recover().push(new);
+        assert!(
+            !native.wants_native(new),
+            "a failed install is not retried in the same session"
+        );
+        assert!(native.native_dir(new).ends_with("neroxis-generator_1.22.2"));
+    }
+
     fn config(dir: &Path) -> MapGeneratorConfig {
         MapGeneratorConfig {
             releases_url: "http://localhost/releases".into(),
             download_url_format: "http://localhost/{version}.jar".into(),
+            native_download_url_format: None,
             java_path: Some("java".into()),
             generator_dir: Some(dir.join("generators")),
             maps_dir: Some(dir.join("maps")),
@@ -2285,6 +2620,33 @@ mod tests {
         Fails,
         /// It waits until it is stopped.
         Waits,
+    }
+
+    /// Issue 842: a run that failed with nothing on stderr was reported as
+    /// "no detail".
+    #[test]
+    fn a_failure_says_what_the_generator_said_last() {
+        assert_eq!(
+            failure_detail(
+                "Spawn Count `5` not a multiple\nUsage: ...\n",
+                Some("Starting pipeline"),
+                Some(2)
+            ),
+            "Spawn Count `5` not a multiple"
+        );
+        assert_eq!(
+            failure_detail(
+                "\n",
+                Some("java.lang.OutOfMemoryError: Java heap space"),
+                Some(1)
+            ),
+            "java.lang.OutOfMemoryError: Java heap space (exit code 1)"
+        );
+        assert_eq!(
+            failure_detail("", None, Some(-1)),
+            "no output (exit code -1)"
+        );
+        assert_eq!(failure_detail("", None, None), "no output (it was stopped)");
     }
 
     /// A stand-in for `java`: a script that writes part of [`PARTIAL`],

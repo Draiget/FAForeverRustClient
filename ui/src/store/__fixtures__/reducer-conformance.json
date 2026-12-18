@@ -6555,6 +6555,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -9917,6 +9923,7 @@
               "payload": {
                 "channel": "#uef",
                 "user": {
+                  "away": false,
                   "elevation": "",
                   "name": "Ada"
                 }
@@ -9939,6 +9946,7 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Ada"
                   }
@@ -9977,6 +9985,7 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Zara"
                   }
@@ -10192,10 +10201,12 @@
                 "channel": "#uef",
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10219,10 +10230,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10260,10 +10273,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -10320,10 +10335,12 @@
                 "unreadMentions": 0,
                 "users": [
                   {
+                    "away": false,
                     "elevation": "@",
                     "name": "Ada"
                   },
                   {
+                    "away": false,
                     "elevation": "",
                     "name": "Bob"
                   }
@@ -63423,6 +63440,7 @@
                     "endTime": "2026-01-01T00:30:00Z",
                     "gameDurationSeconds": null,
                     "gameVersion": null,
+                    "leaderboard": "",
                     "map": "scmp_009",
                     "mapThumbnailUrl": "",
                     "modName": "faf",
@@ -63443,6 +63461,7 @@
                     "endTime": "2026-01-01T00:30:00Z",
                     "gameDurationSeconds": null,
                     "gameVersion": null,
+                    "leaderboard": "",
                     "map": "scmp_009",
                     "mapThumbnailUrl": "",
                     "modName": "faf",
@@ -63489,6 +63508,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -63509,6 +63529,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -66925,6 +66946,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -66969,6 +66991,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67081,6 +67104,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67198,6 +67222,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67314,6 +67339,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -67435,6 +67461,7 @@
                   "endTime": "2026-01-01T00:30:00Z",
                   "gameDurationSeconds": null,
                   "gameVersion": null,
+                  "leaderboard": "",
                   "map": "scmp_009",
                   "mapThumbnailUrl": "",
                   "modName": "faf",
@@ -69753,6 +69780,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70078,6 +70111,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70413,6 +70452,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70752,6 +70797,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71083,6 +71134,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71425,6 +71482,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71781,6 +71844,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72129,6 +72198,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72487,6 +72562,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72924,6 +73005,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73368,6 +73455,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73765,6 +73858,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74164,6 +74263,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74732,6 +74837,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -87653,6 +87764,7 @@
                     "endTime": "2026-01-01T00:30:00Z",
                     "gameDurationSeconds": null,
                     "gameVersion": null,
+                    "leaderboard": "",
                     "map": "scmp_009",
                     "mapThumbnailUrl": "",
                     "modName": "faf",
@@ -87717,6 +87829,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -87824,6 +87937,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -87934,6 +88048,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -88048,6 +88163,7 @@
                 "endTime": "2026-01-01T00:30:00Z",
                 "gameDurationSeconds": null,
                 "gameVersion": null,
+                "leaderboard": "",
                 "map": "scmp_009",
                 "mapThumbnailUrl": "",
                 "modName": "faf",
@@ -92281,6 +92397,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -92437,6 +92559,12 @@
                   "autoLogin": false,
                   "filterMemory": "restart",
                   "keepRunningDuringGame": false,
+                  "navigation": {
+                    "backKey": "escape",
+                    "cycleTabs": true,
+                    "mouseButtons": true,
+                    "mouseGestures": true
+                  },
                   "rememberTypedEntries": true,
                   "startPage": "play"
                 }
@@ -92629,6 +92757,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -92759,6 +92893,12 @@
                 "autoLogin": false,
                 "filterMemory": "restart",
                 "keepRunningDuringGame": false,
+                "navigation": {
+                  "backKey": "escape",
+                  "cycleTabs": true,
+                  "mouseButtons": true,
+                  "mouseGestures": true
+                },
                 "rememberTypedEntries": true,
                 "startPage": "play"
               }
@@ -93015,6 +93155,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93421,6 +93567,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93793,6 +93945,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94144,6 +94302,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94481,6 +94645,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94844,6 +95014,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95200,6 +95376,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95545,6 +95727,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95892,6 +96080,12 @@
               "autoLogin": false,
               "filterMemory": "restart",
               "keepRunningDuringGame": false,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -96215,6 +96409,12 @@
                     "autoLogin": true,
                     "filterMemory": "session",
                     "keepRunningDuringGame": true,
+                    "navigation": {
+                      "backKey": "escape",
+                      "cycleTabs": true,
+                      "mouseButtons": true,
+                      "mouseGestures": true
+                    },
                     "rememberTypedEntries": false,
                     "startPage": "news"
                   },
@@ -96527,6 +96727,12 @@
               "autoLogin": true,
               "filterMemory": "session",
               "keepRunningDuringGame": true,
+              "navigation": {
+                "backKey": "escape",
+                "cycleTabs": true,
+                "mouseButtons": true,
+                "mouseGestures": true
+              },
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -96837,6 +97043,12 @@
                   "autoLogin": true,
                   "filterMemory": "session",
                   "keepRunningDuringGame": true,
+                  "navigation": {
+                    "backKey": "escape",
+                    "cycleTabs": true,
+                    "mouseButtons": true,
+                    "mouseGestures": true
+                  },
                   "rememberTypedEntries": false,
                   "startPage": "news"
                 },
@@ -108705,6 +108917,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108725,6 +108938,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108745,6 +108959,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108765,6 +108980,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -108785,6 +109001,7 @@
           "endTime": "2026-01-01T00:20:00Z",
           "gameDurationSeconds": null,
           "gameVersion": null,
+          "leaderboard": "",
           "map": "",
           "mapThumbnailUrl": "",
           "modName": "coop",
@@ -139501,6 +139718,12 @@
         "autoLogin": true,
         "filterMemory": "session",
         "keepRunningDuringGame": true,
+        "navigation": {
+          "backKey": "escape",
+          "cycleTabs": true,
+          "mouseButtons": true,
+          "mouseGestures": true
+        },
         "rememberTypedEntries": false,
         "startPage": "news"
       },

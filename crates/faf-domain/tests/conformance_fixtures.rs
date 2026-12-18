@@ -3367,6 +3367,7 @@ fn replay_lookups_kept_fixture() -> ReplayLookupsKeptFixture {
         game_version: None,
         validity: String::new(),
         victory_condition: String::new(),
+        leaderboard: String::new(),
     };
     let page: Vec<VaultReplay> = (1..=5).map(row).collect();
     // The page first, then batches the size the vault page asks in, past the
@@ -3848,6 +3849,7 @@ fn vault_replay(uid: i32) -> VaultReplay {
         game_version: None,
         validity: "VALID".into(),
         victory_condition: "DEMORALIZATION".into(),
+        leaderboard: String::new(),
     }
 }
 
@@ -4899,6 +4901,7 @@ fn cases() -> Vec<Case> {
                     user: ChatUser {
                         name: "Ada".into(),
                         elevation: String::new(),
+                        away: false,
                     },
                 }
                 .into(),
@@ -9580,6 +9583,7 @@ fn transition_cases() -> Vec<Case> {
                         remember_typed_entries: true,
                         filter_memory: FilterMemory::Restart,
                         keep_running_during_game: false,
+                        navigation: faf_domain::state::settings::NavigationPreferences::default(),
                     },
                 }
                 .into(),
