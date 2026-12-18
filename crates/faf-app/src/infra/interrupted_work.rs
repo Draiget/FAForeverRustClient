@@ -36,6 +36,12 @@ pub fn recover_interrupted_work(generator_output: &str) -> InterruptedCleanup {
         Artifact::GeneratorDownload,
         &mut cleanup,
     );
+    // The staging folder a standalone generator is unpacked into (issue 842).
+    collect(
+        &super::map_generator::generator_dir(),
+        Artifact::Install,
+        &mut cleanup,
+    );
     if let Ok(root) = super::cache_dir() {
         collect(&root, Artifact::Upload, &mut cleanup);
     }
@@ -60,11 +66,17 @@ fn matches_artifact(name: &str, kind: Artifact) -> bool {
         Artifact::ReplaySpool => name.strip_prefix(".faf-replay-").is_some_and(|suffix| {
             suffix.len() == 16 && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
         }),
-        Artifact::GeneratorDownload => name
-            .strip_prefix("MapGenerator_")
-            .and_then(|name| name.strip_suffix(".partial"))
-            .and_then(faf_domain::protocol::map_generator::GeneratorVersion::parse)
-            .is_some_and(|version| format!("MapGenerator_{version}.partial") == name),
+        // The JAR, or the standalone build's archive (issue 842).
+        Artifact::GeneratorDownload => {
+            ["MapGenerator_", "neroxis-generator_"]
+                .iter()
+                .any(|prefix| {
+                    name.strip_prefix(prefix)
+                        .and_then(|name| name.strip_suffix(".partial"))
+                        .and_then(faf_domain::protocol::map_generator::GeneratorVersion::parse)
+                        .is_some_and(|version| format!("{prefix}{version}.partial") == name)
+                })
+        }
         Artifact::Upload => name
             .strip_prefix("upload-")
             .and_then(|rest| {
@@ -261,6 +273,7 @@ mod tests {
             "upload-personal.zip",
             ".faf-download-keep",
             "MapGenerator_1.21.0.partial",
+            "neroxis-generator_1.22.2.partial",
             "MapGenerator_personal.partial",
         ] {
             std::fs::write(root.path().join(name), "temporary").unwrap();
@@ -283,6 +296,10 @@ mod tests {
         assert!(root.path().join("upload-personal.zip").exists());
         assert!(root.path().join(".faf-download-keep").exists());
         assert!(!root.path().join("MapGenerator_1.21.0.partial").exists());
+        assert!(!root
+            .path()
+            .join("neroxis-generator_1.22.2.partial")
+            .exists());
         assert!(root.path().join("MapGenerator_personal.partial").exists());
     }
 }

@@ -1119,6 +1119,7 @@ fn vault_row(uid: i32) -> VaultReplay {
         game_version: None,
         validity: String::new(),
         victory_condition: String::new(),
+        leaderboard: String::new(),
     }
 }
 

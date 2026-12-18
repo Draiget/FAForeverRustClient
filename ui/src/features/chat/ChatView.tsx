@@ -78,7 +78,8 @@ function channelContext(channel: ChatChannel | undefined, status: ChatStatus): s
   if (!channel) return t(STATUS_LABEL[status]);
   if (channel.topic && !topicRepeatsTheName(channel.name, channel.topic)) return channel.topic;
   if (isPrivateChannel(channel.name)) return t("chat.header.privateWith", { name: channel.name });
-  return channel.users.length;
+  // Who is here: the disconnected the server keeps seated are not (issue 835).
+  return channel.users.filter((user) => !user.away).length;
 }
 
 const sendMessage = (channel: string, content: string, replyTo = "") =>
@@ -191,7 +192,7 @@ export function ChatView() {
     return visibleChatMessages(activeMessages, chatPreferences, { foes });
   }, [activeMessages, chatPreferences, foes]);
 
-  const nicknames = useMemo(() => active?.users.map((u) => u.name) ?? [], [active]);
+  const nicknames = useMemo(() => active?.users.filter((u) => !u.away).map((u) => u.name) ?? [], [active]);
 
   // Cleared on every channel switch: an anchor points at a message in one
   // conversation and means nothing in the next.

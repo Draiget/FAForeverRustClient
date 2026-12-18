@@ -201,7 +201,7 @@ export function App() {
   }, []);
 
   if (startupError) return <StartupView error={startupError} />;
-  const content = !hydrated
+  const content = !hydrated || sessionStatus !== "connected"
     ? <StartupView />
     : authStatus === "loggedIn" ? <AppShell /> : <LoginView />;
 
