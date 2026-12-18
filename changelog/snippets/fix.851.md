@@ -1,0 +1,1 @@
+- Maps and mods in OneDrive, another synced folder or a folder with non-Latin characters are now detected at start, and the client offers to move them where the game can read them.

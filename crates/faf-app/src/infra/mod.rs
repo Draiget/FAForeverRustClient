@@ -170,6 +170,7 @@ pub mod unit_icons;
 pub mod updater;
 pub mod uploads;
 pub(crate) mod vault_install;
+pub(crate) mod vault_move;
 pub mod web_link;
 pub use interrupted_work::recover_interrupted_work;
 

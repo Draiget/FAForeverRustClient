@@ -30,4 +30,20 @@ pub trait PathsPort: Send + Sync {
     /// the common case, and "(automatic)" on its own tells a user nothing
     /// about where their maps actually are.
     fn resolved(&self) -> ResolvedPaths;
+
+    /// Where maps and mods go when the vault sits somewhere Forged Alliance
+    /// cannot read it reliably: a OneDrive or other synced folder, or a path
+    /// with characters outside ASCII (#848). `None` where there is no such
+    /// place, which is every platform but Windows.
+    fn fallback_vault_dir(&self) -> Option<String> {
+        None
+    }
+
+    /// Move the maps folder and the mods folder into `target`'s `maps` and
+    /// `mods`, as one step: when the second cannot be moved, the first is put
+    /// back, so the vault is never left half here and half there. Blocking:
+    /// a copy across drives takes as long as the folders are large.
+    fn move_vault_content(&self, _maps: &str, _mods: &str, _target: &str) -> Result<(), String> {
+        Err("moving the vault is not supported here".to_string())
+    }
 }

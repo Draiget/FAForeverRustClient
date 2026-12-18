@@ -18,6 +18,7 @@ import { WebviewEngineBanner } from "./WebviewEngineBanner";
 import { UpdateNotice } from "../updates/UpdateNotice";
 import { UpdateGate } from "../updates/UpdateGate";
 import { WhatsNewDialog } from "../updates/WhatsNewDialog";
+import { VaultLocationDialog } from "./VaultLocationDialog";
 import { BrandMark } from "../../design-system/BrandMark";
 import { PlayerCardModal } from "../player-card/PlayerCardModal";
 import { ContactsDialog } from "../contacts/ContactsDialog";
@@ -309,6 +310,7 @@ export function AppShell() {
           game is up. Here, in the signed-in shell, so it is never shown over
           the login screen. */}
       <WhatsNewDialog />
+      <VaultLocationDialog />
       <ClientStatusBar />
       <ModReplacementDialog />
       <JoinWhileSearchingDialog />

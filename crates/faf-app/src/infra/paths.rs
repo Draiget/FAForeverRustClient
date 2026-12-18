@@ -9,7 +9,7 @@
 //! change than the feature warrants, and the value is written twice in a
 //! session at most.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
 use faf_domain::state::{PathPreferences, ResolvedPaths};
@@ -235,6 +235,18 @@ impl PathsPort for ConfiguredPaths {
                 .map(display)
                 .unwrap_or_default(),
         }
+    }
+
+    fn fallback_vault_dir(&self) -> Option<String> {
+        crate::infra::vault_move::fallback_vault_dir().map(|path| path.display().to_string())
+    }
+
+    fn move_vault_content(&self, maps: &str, mods: &str, target: &str) -> Result<(), String> {
+        crate::infra::vault_move::move_vault_content(
+            Path::new(maps),
+            Path::new(mods),
+            Path::new(target),
+        )
     }
 }
 

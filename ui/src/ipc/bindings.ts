@@ -10913,7 +10913,14 @@ export type SettingsCommand = { type: "load" } | { type: "setTheme"; payload: {
 	path: string,
 } } | { type: "patchPaths"; payload: {
 	patch: PathPreferencesPatch,
-} } | { type: "patchGeneral"; payload: {
+} } |
+/**
+ *  Move the maps and mods out of a vault folder Forged Alliance cannot
+ *  read reliably (a OneDrive or other synced folder, or a path with
+ *  characters outside ASCII) into the fallback location, and point the
+ *  vault there. Sent when the player confirms the warning (#848).
+ */
+{ type: "moveVaultToFallback" } | { type: "patchGeneral"; payload: {
 	patch: GeneralPreferencesPatch,
 } } | { type: "patchAppearance"; payload: {
 	patch: AppearancePreferencesPatch,
