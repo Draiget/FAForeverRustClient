@@ -1,0 +1,6 @@
+- Go back and forward through the client with the mouse's side buttons, Alt+Left/Right or Escape, and switch tabs with Ctrl+Tab.
+- The Java ICE adapter updates itself to FAF's newest release, without waiting for a client update.
+- Replays show the slot each player sat in, and replay searches reach back through all of FAF's history.
+- Open several replays at once, or play offline beside a running game, with "Allow multiple instances".
+- On Windows the map generator runs as a standalone program that brings its own Java.
+- A big round of tournament fixes, from Swiss rounds and brackets to live map vetoes.
