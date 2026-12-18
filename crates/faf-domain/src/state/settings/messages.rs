@@ -123,6 +123,11 @@ pub enum SettingsCommand {
     PatchPaths {
         patch: PathPreferencesPatch,
     },
+    /// Move the maps and mods out of a vault folder Forged Alliance cannot
+    /// read reliably (a OneDrive or other synced folder, or a path with
+    /// characters outside ASCII) into the fallback location, and point the
+    /// vault there. Sent when the player confirms the warning (#848).
+    MoveVaultToFallback,
     PatchGeneral {
         patch: GeneralPreferencesPatch,
     },

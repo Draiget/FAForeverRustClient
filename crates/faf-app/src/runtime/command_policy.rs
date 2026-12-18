@@ -833,6 +833,7 @@ fn settings(command: &SettingsCommand) -> CommandPolicy {
         | SettingsCommand::SetGamePath { .. }
         | SettingsCommand::SetReplayGamePath { .. }
         | SettingsCommand::PatchPaths { .. }
+        | SettingsCommand::MoveVaultToFallback
         | SettingsCommand::PatchGeneral { .. }
         | SettingsCommand::PatchAppearance { .. }
         | SettingsCommand::SetPlayerNote { .. }

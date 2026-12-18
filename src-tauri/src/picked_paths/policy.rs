@@ -808,6 +808,7 @@ pub(super) fn path_rule(command: &AppCommand) -> PathRule<'_> {
             | SettingsCommand::SaveSearchPreset { preset: _ }
             | SettingsCommand::DeleteSearchPreset { list: _, name: _ }
             | SettingsCommand::CheckInstalls
+            | SettingsCommand::MoveVaultToFallback
             | SettingsCommand::RefreshGameCache
             | SettingsCommand::ClearGameCache
             // Starts the stored entry by id: what it runs was confirmed when
