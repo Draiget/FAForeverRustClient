@@ -15,16 +15,18 @@ const roster = [
 const logins = (members: ClanMember[]) => members.map((entry) => entry.login);
 
 describe("ordering the clan roster (issue 839)", () => {
-  it("sorts by name, case aside", () => {
+  it("sorts by name either way, case aside", () => {
     expect(logins(sortClanMembers(roster, "name"))).toEqual(["Ada", "bob", "cid", "zed"]);
+    expect(logins(sortClanMembers(roster, "name", true))).toEqual(["zed", "cid", "bob", "Ada"]);
   });
 
-  it("sorts by join date either way, an unreadable date last", () => {
-    expect(logins(sortClanMembers(roster, "newest"))).toEqual(["Ada", "zed", "cid", "bob"]);
-    expect(logins(sortClanMembers(roster, "oldest"))).toEqual(["cid", "zed", "Ada", "bob"]);
+  it("sorts by join date either way, an unreadable date last both times", () => {
+    expect(logins(sortClanMembers(roster, "joined"))).toEqual(["cid", "zed", "Ada", "bob"]);
+    expect(logins(sortClanMembers(roster, "joined", true))).toEqual(["Ada", "zed", "cid", "bob"]);
   });
 
-  it("sorts by account age, oldest first", () => {
+  it("sorts by account creation either way", () => {
     expect(logins(sortClanMembers(roster, "registered"))).toEqual(["zed", "cid", "bob", "Ada"]);
+    expect(logins(sortClanMembers(roster, "registered", true))).toEqual(["Ada", "bob", "cid", "zed"]);
   });
 });
