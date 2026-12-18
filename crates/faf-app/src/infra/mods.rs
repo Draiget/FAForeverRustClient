@@ -52,6 +52,7 @@ use faf_domain::state::{
 };
 use serde_json::Value;
 
+use crate::infra::display_mode::DisplayMode;
 use crate::infra::env_or;
 use crate::infra::jsonapi::{
     fetch_all_pages_with_progress, fetch_document, linked_player, meta_page_i32, rel_target,
@@ -61,6 +62,7 @@ use crate::infra::metadata_file::{
     read_bounded_to_string, read_bounded_to_string_async, truncated, MAX_DESCRIPTION_BYTES,
     MAX_IDENTIFIER_BYTES, MAX_METADATA_BYTES, MAX_NAME_BYTES,
 };
+use crate::infra::paths::PrefsArgument;
 use crate::infra::review_totals::{self, ReviewTotal, Subject};
 use crate::infra::vault_install::{
     archive_root_name, bounded_body_with_progress, install_archive, replace_archive, validate_url,
@@ -1281,20 +1283,58 @@ const GAME_PREFS_DIR: [&str; 2] = ["Gas Powered Games", "Supreme Commander Forge
 /// toggle wrote a file the game never reads (#283).
 const GAME_PREFS_FILE: &str = "Game.prefs";
 
-/// The prefs file under `local`: the one on disk in whatever letter case it
-/// has, or where the game would write it when there is none yet.
-fn game_prefs_in(local: &Path) -> PathBuf {
-    let dir = GAME_PREFS_DIR
-        .iter()
-        .fold(local.to_path_buf(), |path, part| path.join(part));
-    let existing = std::fs::read_dir(&dir).ok().and_then(|entries| {
+/// A prefs file inside `dir`: the one on disk in whatever letter case it has,
+/// or `dir.join(name)` when none matches yet.
+fn prefs_file_in(dir: &Path, name: &str) -> PathBuf {
+    let existing = std::fs::read_dir(dir).ok().and_then(|entries| {
         entries.flatten().map(|entry| entry.path()).find(|path| {
             path.file_name()
-                .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(GAME_PREFS_FILE))
+                .is_some_and(|found| found.to_string_lossy().eq_ignore_ascii_case(name))
                 && path.is_file()
         })
     });
-    existing.unwrap_or_else(|| dir.join(GAME_PREFS_FILE))
+    existing.unwrap_or_else(|| dir.join(name))
+}
+
+/// The game's preference folder under `local`.
+fn game_prefs_dir_in(local: &Path) -> PathBuf {
+    GAME_PREFS_DIR
+        .iter()
+        .fold(local.to_path_buf(), |path, part| path.join(part))
+}
+
+/// The prefs file under `local`: the one on disk in whatever letter case it
+/// has, or where the game would write it when there is none yet.
+fn game_prefs_in(local: &Path) -> PathBuf {
+    prefs_file_in(&game_prefs_dir_in(local), GAME_PREFS_FILE)
+}
+
+/// Resolve which `game.prefs` file the client should read and edit.
+///
+/// A usable `/prefs` in launch arguments wins over everything else. Any other
+/// `/prefs` still stops the launcher from adding Settings' `game.prefs`
+/// (`prefs_arguments`), so `configured` is skipped too: it is not the file the
+/// game opens. Without a value that is the game's own `Game.prefs`; with one
+/// the game cannot open, it is no file at all, and the game's own stands in
+/// for it here.
+fn resolve_game_prefs_path(
+    argument: PrefsArgument,
+    configured: Option<PathBuf>,
+    env_override: Option<PathBuf>,
+    prefs_dir: impl FnOnce() -> PathBuf,
+) -> PathBuf {
+    match argument {
+        PrefsArgument::Relative(relative) => {
+            let (dir, name) = relative.dir_and_file(prefs_dir());
+            prefs_file_in(&dir, name)
+        }
+        PrefsArgument::Absent => configured
+            .or(env_override)
+            .unwrap_or_else(|| prefs_file_in(&prefs_dir(), GAME_PREFS_FILE)),
+        PrefsArgument::MissingValue | PrefsArgument::Unopenable => {
+            env_override.unwrap_or_else(|| prefs_file_in(&prefs_dir(), GAME_PREFS_FILE))
+        }
+    }
 }
 
 /// FA's own `game.prefs` file: `%LOCALAPPDATA%\Gas Powered Games\Supreme
@@ -1308,16 +1348,26 @@ fn game_prefs_in(local: &Path) -> PathBuf {
 /// written to, so the client reads no mods, writes an `active_mods` block
 /// nothing loads, and every mod toggle silently does nothing. The configured
 /// prefix therefore comes first: see [`wine_local_app_data`].
+///
+/// A `/prefs` typed into the launch arguments comes before all of that, since
+/// it is the file the game then opens (see [`PrefsArgument`]).
 pub(crate) fn game_prefs_path() -> PathBuf {
-    if let Some(path) = crate::infra::paths::game_prefs_path() {
-        return path;
-    }
-    if let Ok(path) = std::env::var("FAF_GAME_PREFS_PATH") {
-        if !path.is_empty() {
-            return PathBuf::from(path);
-        }
-    }
-    game_prefs_in(&game_local_app_data())
+    game_prefs_path_for(crate::infra::paths::prefs_argument())
+}
+
+/// [`game_prefs_path`] for a `/prefs` argument the caller has already read, so
+/// what it checked about that argument holds for the path as well.
+fn game_prefs_path_for(argument: PrefsArgument) -> PathBuf {
+    let env_override = std::env::var("FAF_GAME_PREFS_PATH")
+        .ok()
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+    resolve_game_prefs_path(
+        argument,
+        crate::infra::paths::game_prefs_path(),
+        env_override,
+        game_prefs_dir,
+    )
 }
 
 /// The folder the game itself opens its preferences in, whichever file the
@@ -1327,9 +1377,7 @@ pub(crate) fn game_prefs_path() -> PathBuf {
 /// The game's `/prefs` argument names a file relative to this folder, not a
 /// path (#774), so the launcher needs the folder to say where a chosen file is.
 pub(crate) fn game_prefs_dir() -> PathBuf {
-    GAME_PREFS_DIR
-        .iter()
-        .fold(game_local_app_data(), |path, part| path.join(part))
+    game_prefs_dir_in(&game_local_app_data())
 }
 
 /// `%LOCALAPPDATA%` as the game sees it: this machine's own on Windows, the
@@ -1534,8 +1582,17 @@ async fn update_active_mod_uids_at(
     // Replaced in one step, never truncated and rewritten: a crash or power
     // loss halfway through a plain write left FA a cut-off file, and FA throws
     // the whole of an unreadable `game.prefs` away, hotkeys and all.
-    let target = path.clone();
+    write_game_prefs(&path, updated).await
+}
+
+/// Replace `path` with `updated` in one step, creating its folder first: a
+/// first start has none yet. A caller that just read the file finds it there.
+async fn write_game_prefs(path: &Path, updated: String) -> Result<(), String> {
+    let target = path.to_path_buf();
     tokio::task::spawn_blocking(move || {
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         crate::infra::settings_file::write_atomically(&target, updated.as_bytes())
     })
     .await
@@ -1574,20 +1631,8 @@ fn find_active_mods_block(contents: &str) -> Option<(usize, usize)> {
                 // All slices above borrow from `contents`, so the remaining
                 // length gives the brace's byte offset directly.
                 let brace_start = contents.len() - after_eq.len();
-                let mut depth = 0i32;
-                for (i, c) in contents[brace_start..].char_indices() {
-                    match c {
-                        '{' => depth += 1,
-                        '}' => {
-                            depth -= 1;
-                            if depth == 0 {
-                                return Some((start, brace_start + i));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                return None; // unbalanced braces: refuse to splice blindly
+                // Unbalanced braces: refuse to splice blindly.
+                return closing_brace(after_eq).map(|end| (start, brace_start + end));
             }
         }
         from = start + KEY.len();
@@ -1635,16 +1680,18 @@ fn write_active_mod_uids(contents: &str, uids: &[String]) -> String {
     let block = build_active_mods_block(uids);
     match find_active_mods_block(contents) {
         Some((start, end)) => format!("{}{}{}", &contents[..start], block, &contents[end + 1..]),
-        None => {
-            let mut new_contents = contents.to_string();
-            if !new_contents.is_empty() && !new_contents.ends_with('\n') {
-                new_contents.push('\n');
-            }
-            new_contents.push_str(&block);
-            new_contents.push('\n');
-            new_contents
-        }
+        None => append_block(contents, &format!("{block}\n")),
     }
+}
+
+/// `contents` followed by `block`, which starts on a line of its own.
+fn append_block(contents: &str, block: &str) -> String {
+    let mut updated = contents.to_string();
+    if !updated.is_empty() && !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    updated.push_str(block);
+    updated
 }
 
 fn build_active_mods_block(uids: &[String]) -> String {
@@ -1658,42 +1705,139 @@ fn build_active_mods_block(uids: &[String]) -> String {
 /// The `game.prefs` switch that lets a second Forged Alliance start.
 const DEBUG_FACILITIES_KEY: &str = "enable_debug_facilities";
 
-/// What a `game.prefs` the game has never written starts as: the flag, and the
-/// version FA checks before it accepts the file at all. Without
-/// `version.major = 1` FA renames the file `.bad` and starts from defaults,
-/// which is what became of a prefs file the Java client appended its flag to
-/// before the game had ever written one. FAF ships no `Installed.Prefs`, so
-/// defaults are all a first start has either way.
-const FRESH_GAME_PREFS: &str =
-    "version = {\n    major = 1\n}\ndebug = {\n    enable_debug_facilities = true\n}\n";
-
-/// Let a second Forged Alliance start while one is running.
+/// `contents` with `version = { major = 1 }`, or `None` when a top-level
+/// `version` is already there.
 ///
-/// FA refuses to: at startup it creates a named mutex, `SupComMutex`, and on
-/// finding one already there it says "Forged Alliance is already running" and
-/// exits. The mutex is system-wide, so a replay launched from its own install
-/// was refused just the same as one from the game's. The engine skips the
-/// check when `debug.enable_debug_facilities` is set in `game.prefs`, and the
-/// Java client sets it at every start for exactly this
-/// (`GamePrefsService.patchGamePrefsForMultiInstances`).
+/// FA checks `version.major == 1` before it accepts the file at all. Without
+/// it FA renames the file `.bad` and starts from defaults, which is what
+/// became of a prefs file the Java client appended its flag to before the game
+/// had ever written one. FAF ships no `Installed.Prefs`, so defaults are all a
+/// first start has either way.
+fn with_version(contents: &str) -> Option<String> {
+    if top_level_values(contents, "version").next().is_some() {
+        return None;
+    }
+    Some(append_block(contents, "version = {\n    major = 1\n}\n"))
+}
+
+/// Prepare `game.prefs` before launching Forged Alliance: enable
+/// `debug.enable_debug_facilities` so a second instance can start beside one
+/// already running, and seed a first profile called `profile_name` at the
+/// desktop's display mode when none is there yet.
+///
+/// FA refuses a second instance by default: at startup it creates a named
+/// mutex, `SupComMutex`, and on finding one already there it says "Forged
+/// Alliance is already running" and exits. The mutex is system-wide, so a
+/// replay launched from its own install was refused just the same as one from
+/// the game's. The engine skips the check when `debug.enable_debug_facilities`
+/// is set in `game.prefs`, and the Java client sets it at every start for
+/// exactly this (`GamePrefsService.patchGamePrefsForMultiInstances`).
 ///
 /// Here before every launch rather than once at startup. FA writes all of its
 /// prefs back from memory when it exits, so a flag added while a game is
 /// running is gone again when that game closes; a launch is when the file is
 /// read, and the instance about to start is the one that has to see it.
-pub(crate) async fn allow_second_game_instance() -> Result<(), String> {
-    allow_second_game_instance_at(game_prefs_path()).await
+///
+/// The same write gives a file without a profile its first one, called
+/// `profile_name`, at the desktop's display mode: see [`with_desktop_profile`].
+///
+/// Nothing is written for a `/prefs` the game cannot open: it reads no file,
+/// and the one this would write is not it ([`PrefsArgument::Unopenable`]).
+pub(crate) async fn prepare_game_prefs(profile_name: &str) -> Result<(), String> {
+    // Read once: a settings change between the check and the path would
+    // otherwise let them disagree.
+    let argument = crate::infra::paths::prefs_argument();
+    if argument == PrefsArgument::Unopenable {
+        return Err("the /prefs launch argument names no file the game can open".into());
+    }
+    prepare_game_prefs_at(
+        game_prefs_path_for(argument),
+        profile_name,
+        crate::infra::display_mode::desktop_mode(),
+    )
+    .await
 }
 
-async fn allow_second_game_instance_at(path: PathBuf) -> Result<(), String> {
+/// `contents` with a first profile that starts the game at `mode`, or `None`
+/// when there is a profile already.
+///
+/// With no profile FA asks for 1024×768 at 60 Hz. Where the display cannot
+/// switch to that, the game fails before it has written any prefs, so every
+/// later start does the same.
+///
+/// Any top-level `profile` counts, even one whose braces do not balance: a
+/// second one would win in Lua and take the player's settings with it.
+fn with_desktop_profile(contents: &str, name: &str, mode: DisplayMode) -> Option<String> {
+    if top_level_values(contents, "profile").next().is_some() {
+        return None;
+    }
+    let name = name
+        .replace('\\', r"\\")
+        .replace('\'', r"\'")
+        .replace('\r', r"\r")
+        .replace('\n', r"\n");
+    let DisplayMode {
+        width,
+        height,
+        refresh_hz,
+    } = mode;
+    Some(append_block(
+        contents,
+        &format!(
+            "profile = {{
+    current = 1,
+    profiles = {{
+        {{
+            Name = '{name}',
+            options = {{
+                primary_adapter = '{width},{height},{refresh_hz}',
+            }},
+        }},
+    }},
+}}
+"
+        ),
+    ))
+}
+
+fn prepare_game_prefs_contents(
+    contents: &str,
+    profile_name: &str,
+    mode: Option<DisplayMode>,
+) -> Option<String> {
+    use std::borrow::Cow;
+
+    /// Run `step` on `current`, which it replaces when it changes anything.
+    fn apply(current: &mut Cow<'_, str>, step: impl FnOnce(&str) -> Option<String>) {
+        if let Some(next) = step(current) {
+            *current = Cow::Owned(next);
+        }
+    }
+
+    let mut current = Cow::Borrowed(contents);
+    apply(&mut current, with_version);
+    apply(&mut current, with_debug_facilities);
+    if let Some(mode) = mode {
+        apply(&mut current, |contents| {
+            with_desktop_profile(contents, profile_name, mode)
+        });
+    }
+    match current {
+        Cow::Owned(updated) => Some(updated),
+        Cow::Borrowed(_) => None,
+    }
+}
+
+async fn prepare_game_prefs_at(
+    path: PathBuf,
+    profile_name: &str,
+    mode: Option<DisplayMode>,
+) -> Result<(), String> {
     let _write = GAME_PREFS_WRITE.lock().await;
-    let updated = match tokio::fs::read_to_string(&path).await {
-        Ok(contents) => match with_debug_facilities(&contents) {
-            Some(updated) => updated,
-            None => return Ok(()),
-        },
+    let contents = match tokio::fs::read_to_string(&path).await {
+        Ok(contents) => contents,
         // A first start: the game writes this file only when it exits.
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => FRESH_GAME_PREFS.to_string(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         // Anything else is a file that exists and could not be read, and the
         // rule for that is the active mods' rule: leave it alone.
         Err(e) => {
@@ -1703,16 +1847,10 @@ async fn allow_second_game_instance_at(path: PathBuf) -> Result<(), String> {
             ))
         }
     };
-    let target = path.clone();
-    tokio::task::spawn_blocking(move || {
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        crate::infra::settings_file::write_atomically(&target, updated.as_bytes())
-    })
-    .await
-    .map_err(|e| format!("the game.prefs writer stopped: {e}"))?
-    .map_err(|e| format!("could not write {}: {e}", path.display()))
+    let Some(updated) = prepare_game_prefs_contents(&contents, profile_name, mode) else {
+        return Ok(());
+    };
+    write_game_prefs(&path, updated).await
 }
 
 /// `contents` with `debug.enable_debug_facilities = true`, or `None` when it
@@ -1722,12 +1860,10 @@ async fn allow_second_game_instance_at(path: PathBuf) -> Result<(), String> {
 /// would win in Lua and drop whatever else the first one held.
 fn with_debug_facilities(contents: &str) -> Option<String> {
     let Some((open, close)) = find_top_level_table(contents, "debug") else {
-        let mut updated = contents.to_string();
-        if !updated.is_empty() && !updated.ends_with('\n') {
-            updated.push('\n');
-        }
-        updated.push_str("debug = {\n    enable_debug_facilities = true\n}\n");
-        return Some(updated);
+        return Some(append_block(
+            contents,
+            "debug = {\n    enable_debug_facilities = true\n}\n",
+        ));
     };
     let table = &contents[open + 1..close];
     if let Some(at) = table.find(DEBUG_FACILITIES_KEY) {
@@ -1757,43 +1893,47 @@ fn with_debug_facilities(contents: &str) -> Option<String> {
     ))
 }
 
-/// Byte offsets of the braces of the top-level table `key = { … }`.
+/// What follows `key =` on each line of `contents` that starts with it.
 ///
 /// Top-level means at the start of a line: FA writes the root keys of
-/// `game.prefs` at column 0 and everything inside them indented, and the name
-/// `debug` is common inside them (`Options.Log.Debug`, lobby options ending in
-/// `Debug`). Unbalanced braces answer `None`, like
-/// [`find_active_mods_block`], and the caller then appends a table of its own.
-fn find_top_level_table(contents: &str, key: &str) -> Option<(usize, usize)> {
-    let line_starts = std::iter::once(0).chain(contents.match_indices('\n').map(|(at, _)| at + 1));
-    for start in line_starts {
-        let Some(after_key) = contents[start..].strip_prefix(key) else {
-            continue;
-        };
-        let Some(after_eq) = after_key.trim_start().strip_prefix('=') else {
-            continue;
-        };
-        let after_eq = after_eq.trim_start();
-        if !after_eq.starts_with('{') {
-            continue;
-        }
-        let open = contents.len() - after_eq.len();
-        let mut depth = 0i32;
-        for (i, c) in contents[open..].char_indices() {
-            match c {
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return Some((open, open + i));
-                    }
+/// `game.prefs` at column 0 and everything inside them indented, and names like
+/// `debug` are common inside them (`Options.Log.Debug`, lobby options ending in
+/// `Debug`).
+fn top_level_values<'a>(contents: &'a str, key: &'a str) -> impl Iterator<Item = &'a str> {
+    std::iter::once(0)
+        .chain(contents.match_indices('\n').map(|(at, _)| at + 1))
+        .filter_map(move |start| {
+            let after_key = contents[start..].strip_prefix(key)?;
+            Some(after_key.trim_start().strip_prefix('=')?.trim_start())
+        })
+}
+
+/// Byte offset of the `}` closing the `{` at the start of `table`, or `None`
+/// when braces do not balance.
+fn closing_brace(table: &str) -> Option<usize> {
+    let mut depth = 0i32;
+    for (i, c) in table.char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
                 }
-                _ => {}
             }
+            _ => {}
         }
-        return None;
     }
     None
+}
+
+/// Byte offsets of the braces of the top-level table `key = { … }` (see
+/// [`top_level_values`]). Unbalanced braces answer `None`, like
+/// [`find_active_mods_block`], and the caller then appends a table of its own.
+fn find_top_level_table(contents: &str, key: &str) -> Option<(usize, usize)> {
+    let table = top_level_values(contents, key).find(|value| value.starts_with('{'))?;
+    let open = contents.len() - table.len();
+    closing_brace(table).map(|end| (open, open + end))
 }
 
 /// What a vault listing has to bring back with each mod.
@@ -2481,18 +2621,128 @@ active_mods = {
         assert!(updated.ends_with("debug = {\n    enable_debug_facilities = true\n}\n"));
     }
 
+    const DESKTOP: DisplayMode = DisplayMode {
+        width: 1920,
+        height: 1080,
+        refresh_hz: 120,
+    };
+
+    const FRESH_GAME_PREFS: &str =
+        "version = {\n    major = 1\n}\ndebug = {\n    enable_debug_facilities = true\n}\n";
+
+    /// The first profile for [`DESKTOP`], with `name` as the Lua spells it.
+    fn seeded_profile(name: &str) -> String {
+        format!(
+            "profile = {{
+    current = 1,
+    profiles = {{
+        {{
+            Name = '{name}',
+            options = {{
+                primary_adapter = '1920,1080,120',
+            }},
+        }},
+    }},
+}}
+"
+        )
+    }
+
     #[tokio::test]
     async fn a_missing_game_prefs_is_created_with_the_version_fa_accepts() {
-        let dir = std::env::temp_dir().join(format!("faf-prefs-{}", rand::random::<u64>()));
-        let path = dir.join("Gas Powered Games/Game.prefs");
-        allow_second_game_instance_at(path.clone()).await.unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Gas Powered Games/Game.prefs");
+        prepare_game_prefs_at(path.clone(), r"FAF_a'b\c", Some(DESKTOP))
+            .await
+            .unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("version = {\n    major = 1\n}"));
         assert!(debug_facilities_on(&written));
-        // Twice is once: the second call finds the flag and writes nothing.
-        allow_second_game_instance_at(path.clone()).await.unwrap();
+        assert_eq!(
+            written,
+            format!("{FRESH_GAME_PREFS}{}", seeded_profile(r"FAF_a\'b\\c"))
+        );
+        // Twice is once: the second call finds both and writes nothing.
+        prepare_game_prefs_at(path.clone(), "FAF_other", Some(DESKTOP))
+            .await
+            .unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
-        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn prefs_without_a_profile_gain_one_once_the_desktop_mode_is_known() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Game.prefs");
+        // No mode: the file a failed first launch leaves behind.
+        prepare_game_prefs_at(path.clone(), "FAF_me", None)
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), FRESH_GAME_PREFS);
+        prepare_game_prefs_at(path.clone(), "FAF_me", Some(DESKTOP))
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("{FRESH_GAME_PREFS}{}", seeded_profile("FAF_me"))
+        );
+    }
+
+    #[test]
+    fn a_profile_that_is_already_there_is_never_joined_by_a_second() {
+        let own = "profile = {\n    current = 1,\n    profiles = {\n        { Name = 'me', options = { primary_adapter = '1024,768,60' } }\n    }\n}\n";
+        assert_eq!(with_desktop_profile(own, "FAF_me", DESKTOP), None);
+        // Cut off halfway: still the player's, and a second `profile` would win.
+        let cut_off = "version = {\n    major = 1\n}\nprofile = {\n    current = 1,\n";
+        assert_eq!(with_desktop_profile(cut_off, "FAF_me", DESKTOP), None);
+    }
+
+    #[test]
+    fn a_relative_prefs_argument_with_parent_steps_resolves_cleanly_without_existing_intermediate_dirs(
+    ) {
+        let root = tempfile::tempdir().unwrap();
+        let parent = root.path().join("Gas Powered Games");
+        std::fs::create_dir_all(&parent).unwrap();
+        // Existing prefs file one folder up, spelled in lower case, while the
+        // game's own preference folder does not exist yet.
+        let existing = parent.join("other.prefs");
+        std::fs::write(&existing, "version = { major = 1 }\n").unwrap();
+        let missing_prefs_dir = parent.join("Supreme Commander Forged Alliance");
+
+        let args = ["/prefs", r"..\Other.prefs"];
+        let resolved = resolve_game_prefs_path(PrefsArgument::parse(&args), None, None, || {
+            missing_prefs_dir.clone()
+        });
+        assert_eq!(resolved, existing);
+
+        // An intermediate folder that collapses away should also leave no `..`.
+        let nested_args = ["/prefs", r"sub\..\Other.prefs"];
+        let nested =
+            resolve_game_prefs_path(PrefsArgument::parse(&nested_args), None, None, || {
+                missing_prefs_dir.clone()
+            });
+        assert_eq!(nested, missing_prefs_dir.join("Other.prefs"));
+    }
+
+    #[test]
+    fn an_unusable_prefs_argument_does_not_fall_back_to_settings_game_prefs() {
+        let chosen = PathBuf::from("C:/custom/Other.prefs");
+        let default_dir = PathBuf::from("C:/default");
+
+        // Absent `/prefs`: uses Settings' choice without touching `prefs_dir`.
+        assert_eq!(
+            resolve_game_prefs_path(PrefsArgument::Absent, Some(chosen.clone()), None, || {
+                panic!("prefs_dir should not be queried when /prefs is absent")
+            }),
+            chosen
+        );
+
+        // Unopenable `/prefs`: suppresses Settings' `game_prefs_path`, matching `prefs_arguments`.
+        assert_eq!(
+            resolve_game_prefs_path(PrefsArgument::Unopenable, Some(chosen), None, || {
+                default_dir.clone()
+            }),
+            default_dir.join(GAME_PREFS_FILE)
+        );
     }
 
     /// Regression: replacing an existing block must never leave a doubled

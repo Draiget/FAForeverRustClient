@@ -535,21 +535,26 @@ pub async fn handle(cmd: SettingsCommand, ctx: &ServiceCtx, out: &EventSink) {
             if patch.companions.take().is_some() {
                 tracing::warn!("ignored a companion list in a game settings change");
             }
-            let (old_lifetime, new_lifetime) = merge(ctx, out, |settings| {
+            let (old_lifetime, new_lifetime, arguments_changed) = merge(ctx, out, |settings| {
                 let mut next = settings.clone();
                 let old_lifetime = next.game.cache_lifetime_days;
                 next.game = patch.apply_to(next.game);
                 let next_game = next.normalized().game;
                 let new_lifetime = next_game.cache_lifetime_days;
+                let arguments_changed =
+                    next_game.additional_arguments != settings.game.additional_arguments;
                 (
                     SettingsEvent::GameChanged {
                         preferences: next_game,
                     },
-                    (old_lifetime, new_lifetime),
+                    (old_lifetime, new_lifetime, arguments_changed),
                 )
             });
             persist(ctx, out).await;
             sync_launch_preferences(ctx, out);
+            if arguments_changed {
+                follow_prefs_argument(ctx, out).await;
+            }
             sync_generator_instances(ctx, out);
             if old_lifetime != new_lifetime {
                 if let Some(days) = new_lifetime {
@@ -918,6 +923,23 @@ fn sync_debug_windows(ctx: &ServiceCtx, out: &EventSink) {
         .set_show_window(debug.map_generator_window);
 }
 
+/// Follow a change to the launch arguments to the `game.prefs` a `/prefs`
+/// among them names: Settings shows that path, and the Mods tab reads the
+/// active mods out of it, so a different file reloads the installed mods.
+async fn follow_prefs_argument(ctx: &ServiceCtx, out: &EventSink) {
+    let previous = out.with_state(|state| state.install.resolved.game_prefs_path.clone());
+    sync_paths(ctx, out);
+    sync_installs(ctx, out);
+    if out.with_state(|state| state.install.resolved.game_prefs_path != previous) {
+        crate::runtime::run_command(
+            faf_domain::state::ModsCommand::LoadInstalled.into(),
+            ctx,
+            out,
+        )
+        .await;
+    }
+}
+
 /// Re-scan what the moved directories hold.
 ///
 /// A path change silently invalidates two lists the user is probably looking
@@ -1083,15 +1105,22 @@ fn redirect_live_install_pick(path: &str, ctx: &ServiceCtx, out: &EventSink) -> 
     target
 }
 
-/// Hand the configured directories to the path resolver.
+/// Hand the configured directories to the path resolver, and the launch
+/// arguments too: a `/prefs` among them changes which file the client reads
+/// and edits as `game.prefs`.
 ///
 /// Applied on load as well as on change, for the same reason as
 /// [`sync_connectivity`]: a directory chosen in a previous session has to be
 /// honoured from the first lookup, not the second.
 fn sync_paths(ctx: &ServiceCtx, out: &EventSink) {
-    ctx.ports
-        .paths
-        .set_overrides(out.with_state(|state| state.settings.paths.clone()));
+    let (paths, arguments) = out.with_state(|state| {
+        (
+            state.settings.paths.clone(),
+            state.settings.game.additional_arguments.clone(),
+        )
+    });
+    ctx.ports.paths.set_overrides(paths);
+    ctx.ports.paths.set_launch_arguments(&arguments);
 }
 
 /// Tell the connectivity port which backend to start next.

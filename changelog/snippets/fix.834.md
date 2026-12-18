@@ -1,0 +1,1 @@
+- On Windows, a first game start without a profile uses your desktop resolution, and a /prefs launch argument now applies to the client too.

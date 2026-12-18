@@ -39,7 +39,8 @@
 //!   `game_updater` its cache and manifest logic), `game_logs`, `scmap`,
 //!   `faf_content`, `notification_sounds`, `official_map_preview` (a
 //!   base-game map's picture out of the original game). `registry` reads the Windows
-//!   registry values the original game's discovery needs.
+//!   registry values the original game's discovery needs, and `display_mode` the
+//!   desktop's resolution for a first `game.prefs` profile.
 //! * **Fakes with no real counterpart in the same file**: `lobby_fake`,
 //!   `chat_fake`, `settings_fake`, `tourney_fake`. The other fakes sit at the
 //!   bottom of the adapter they stand in for. [`fake_ports`] assembles the
@@ -77,6 +78,7 @@ pub mod companions;
 pub mod connectivity;
 pub mod coop;
 pub mod discord;
+pub(crate) mod display_mode;
 pub mod events;
 pub mod fa_debugger;
 pub(crate) mod faf_content;
