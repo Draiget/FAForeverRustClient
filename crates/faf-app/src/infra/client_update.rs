@@ -481,7 +481,7 @@ impl GitHubUpdates {
 }
 
 /// GitHub's `digest` for a release asset: `sha256:` and 64 hex digits.
-fn sha256_digest(text: &str) -> Option<[u8; 32]> {
+pub(crate) fn sha256_digest(text: &str) -> Option<[u8; 32]> {
     let hex = text.strip_prefix("sha256:")?;
     // Checked first: `from_str_radix` would take a `+` sign in a pair.
     if hex.len() != 64 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {

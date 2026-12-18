@@ -379,9 +379,9 @@ mod tests {
 
         assert_eq!(resources["../natives/faf-uid*"], "natives/");
         assert_eq!(resources["../natives/faf-pioneer*"], "natives/");
-        assert_eq!(
-            resources["../natives/java-ice-adapter/faf-ice-adapter.jar"],
-            "natives/java-ice-adapter/faf-ice-adapter.jar"
+        assert!(
+            !resources.contains_key("../natives/java-ice-adapter/faf-ice-adapter.jar"),
+            "the official Java ICE adapter is downloaded at runtime, not bundled"
         );
         assert!(
             !resources.contains_key("../natives/jre/"),

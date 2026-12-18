@@ -35,7 +35,7 @@ use tokio::net::{TcpStream, UdpSocket};
 
 use crate::infra::ice_java::{self, IceSessionError};
 use crate::infra::session::TokenStore;
-use crate::infra::{env_or, ice_pioneer, ice_select, java_runtime};
+use crate::infra::{env_or, ice_java_release, ice_pioneer, ice_select, java_runtime};
 use crate::ports::{
     AdapterInventory, AdapterLogTail, ConnectivityPort, JavaAdapterJar, JavaRuntimeInfo,
     JavaRuntimeProblem, KnownRelayAddresses, ProbeAnswer, RelayAddresses, RelayListError,
@@ -190,20 +190,22 @@ impl ConnectivityPort for ConnectivityProbe {
             }),
         };
 
-        let jar = ice_java::default_jar_path();
-        let java_adapter = if jar.is_empty() || !Path::new(&jar).is_file() {
-            None
-        } else {
-            let read = PathBuf::from(&jar);
+        // The jar on disk, without asking GitHub: the check reports what the
+        // next game starts on, and before the first download that is nothing.
+        let jar = ice_java_release::current_jar().filter(|jar| jar.is_file());
+        let java_adapter = if let Some(jar) = jar {
+            let read = jar.clone();
             let required_java =
                 tokio::task::spawn_blocking(move || java_runtime::jar_required_java(&read))
                     .await
                     .ok()
                     .flatten();
             Some(JavaAdapterJar {
-                path: jar,
+                path: jar.to_string_lossy().into_owned(),
                 required_java,
             })
+        } else {
+            None
         };
 
         let pioneer = ice_pioneer::IceConfig::faf().adapter_path;

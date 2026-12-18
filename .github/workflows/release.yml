@@ -251,7 +251,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # `beforeBuildCommand` is only the frontend bundle. The helpers the app
-      # ships as resources (faf-uid, faf-pioneer, the JRE, the Java adapter) are
+      # ships as resources (faf-uid, faf-pioneer, the JRE, the experimental Java
+      # adapter; the official one is downloaded at runtime) are
       # downloaded here, and without this step `natives/` is empty and they are
       # silently missing from the installer.
       - name: Prepare bundled helpers

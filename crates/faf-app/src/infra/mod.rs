@@ -105,6 +105,7 @@ pub(crate) mod http;
 pub mod ice_fake;
 #[cfg(not(target_os = "android"))]
 pub mod ice_java;
+pub mod ice_java_release;
 #[cfg(not(target_os = "android"))]
 pub mod ice_pioneer;
 #[cfg(not(target_os = "android"))]

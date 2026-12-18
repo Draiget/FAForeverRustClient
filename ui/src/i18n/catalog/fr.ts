@@ -1726,7 +1726,7 @@ export const fr: Partial<Record<MessageKey, Message>> = {
   "settings.connectivityCheck.javaRuntime.missing": "Impossible d'exécuter {path} : {reason}. L'adaptateur Java ne peut pas démarrer sans lui.",
   "settings.connectivityCheck.javaAdapter.title": "Adaptateur Java",
   "settings.connectivityCheck.javaAdapter.found": "Trouvé dans {path}.",
-  "settings.connectivityCheck.javaAdapter.missing": "faf-ice-adapter.jar est introuvable. Réinstaller le client le restaure.",
+  "settings.connectivityCheck.javaAdapter.missing": "L'adaptateur ICE Java n'a pas encore été téléchargé. Le client récupère lui-même la dernière version de FAForever, au démarrage ou quand vous rejoignez une partie ; si ce message persiste, vérifiez votre connexion internet.",
   "settings.connectivityCheck.pioneer.title": "Adaptateur Pioneer",
   "settings.connectivityCheck.pioneer.found": "Trouvé dans {path}.",
   "settings.connectivityCheck.pioneer.missingRequired": "Introuvable, alors qu'un choix ci-dessus le démarre. Réinstallez le client ou choisissez Java.",
