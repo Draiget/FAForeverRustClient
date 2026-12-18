@@ -129,6 +129,68 @@ jobs:
       - name: cargo test
         run: cargo test --workspace --all-targets
 
+  # The Android app as the release workflow builds it, but with the debug key
+  # and no secrets: the one place before a release where the Kotlin in
+  # src-tauri/gen/android and the code behind `cfg(target_os = "android")`
+  # are compiled. The APK is kept as the run's artifact, to install on a
+  # phone for a test. It is signed with the runner's throwaway debug key, so
+  # an engine app that checks its caller's certificate refuses its replays.
+  android:
+    name: Android - debug APK
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rust != 'false') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      # The release workflow's NDK, for the C in the dependency tree.
+      NDK_VERSION: "29.0.14206865"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain with the Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "platforms;android-36" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # `pnpm exec`, as in the release workflow: the package script would
+      # first download the desktop helpers, which Android has no use for.
+      - name: Build the debug APK
+        run: pnpm exec tauri android build --apk --target aarch64 --debug --ci
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
   # Advisories and licences. Its own job because it needs no system libraries
   # and no build of the workspace: both tools read Cargo.lock. Kept out of the
   # Rust job so a new advisory does not look like a broken test.
@@ -137,6 +199,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # The Android project's Gradle wrapper is a committed binary that every
+      # Android build runs: it has to be one of Gradle's own releases, checked
+      # against the checksums Gradle publishes.
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable

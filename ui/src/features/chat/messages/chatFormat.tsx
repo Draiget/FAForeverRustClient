@@ -70,6 +70,7 @@ export type UserCategory =
   | "clan"
   | "players"
   | "ircOnly"
+  | "away"
   | "foes";
 
 export const USER_CATEGORY_LABELS = {
@@ -79,6 +80,7 @@ export const USER_CATEGORY_LABELS = {
   clan: "chat.category.clan",
   players: "chat.category.players",
   ircOnly: "chat.category.ircOnly",
+  away: "chat.category.away",
   foes: "chat.category.foes",
 } as const satisfies Record<UserCategory, MessageKey>;
 
@@ -89,6 +91,7 @@ export const USER_CATEGORY_ORDER: readonly UserCategory[] = [
   "clan",
   "players",
   "ircOnly",
+  "away",
   "foes",
 ];
 
@@ -131,6 +134,9 @@ export function categoryOf(
   ownClan: string,
 ): UserCategory {
   if (self && user.name === self) return "self";
+  // Disconnected, whoever they are: a friend or moderator who is not here is
+  // not one to write to now (issue 835).
+  if (user.away) return "away";
   if (includesName(social.foes, user.name)) return "foes";
   // A channel operator, or one of FAF's moderators and admins as the API
   // lists them: on FAF's IRC the moderators hold no operator mode (#607).

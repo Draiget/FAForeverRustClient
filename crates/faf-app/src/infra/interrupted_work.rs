@@ -36,6 +36,15 @@ pub fn recover_interrupted_work(generator_output: &str) -> InterruptedCleanup {
         Artifact::GeneratorDownload,
         &mut cleanup,
     );
+    // The staging folder a standalone generator is unpacked into (issue 842).
+    collect(
+        &super::map_generator::generator_dir(),
+        Artifact::Install,
+        &mut cleanup,
+    );
+    if let Some(root) = super::ice_java_release::dir() {
+        collect(&root, Artifact::IceAdapterDownload, &mut cleanup);
+    }
     if let Ok(root) = super::cache_dir() {
         collect(&root, Artifact::Upload, &mut cleanup);
     }
@@ -47,6 +56,7 @@ enum Artifact {
     Install,
     Download,
     GeneratorDownload,
+    IceAdapterDownload,
     ReplaySpool,
     Upload,
 }
@@ -60,11 +70,18 @@ fn matches_artifact(name: &str, kind: Artifact) -> bool {
         Artifact::ReplaySpool => name.strip_prefix(".faf-replay-").is_some_and(|suffix| {
             suffix.len() == 16 && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
         }),
-        Artifact::GeneratorDownload => name
-            .strip_prefix("MapGenerator_")
-            .and_then(|name| name.strip_suffix(".partial"))
-            .and_then(faf_domain::protocol::map_generator::GeneratorVersion::parse)
-            .is_some_and(|version| format!("MapGenerator_{version}.partial") == name),
+        // The JAR, or the standalone build's archive (issue 842).
+        Artifact::GeneratorDownload => {
+            ["MapGenerator_", "neroxis-generator_"]
+                .iter()
+                .any(|prefix| {
+                    name.strip_prefix(prefix)
+                        .and_then(|name| name.strip_suffix(".partial"))
+                        .and_then(faf_domain::protocol::map_generator::GeneratorVersion::parse)
+                        .is_some_and(|version| format!("{prefix}{version}.partial") == name)
+                })
+        }
+        Artifact::IceAdapterDownload => super::ice_java_release::is_partial_download(name),
         Artifact::Upload => name
             .strip_prefix("upload-")
             .and_then(|rest| {
@@ -132,6 +149,7 @@ fn collect(root: &Path, kind: Artifact, cleanup: &mut InterruptedCleanup) {
             }
             Artifact::Download
             | Artifact::GeneratorDownload
+            | Artifact::IceAdapterDownload
             | Artifact::ReplaySpool
             | Artifact::Upload
                 if file_type.is_file() => {}
@@ -261,7 +279,10 @@ mod tests {
             "upload-personal.zip",
             ".faf-download-keep",
             "MapGenerator_1.21.0.partial",
+            "neroxis-generator_1.22.2.partial",
             "MapGenerator_personal.partial",
+            "faf-ice-adapter-3.4.2.jar.partial",
+            "faf-ice-adapter-3.4.2.jar",
         ] {
             std::fs::write(root.path().join(name), "temporary").unwrap();
         }
@@ -276,6 +297,7 @@ mod tests {
         assert!(stage.join("previous").exists());
         sweep(root.path(), Artifact::Download);
         sweep(root.path(), Artifact::GeneratorDownload);
+        sweep(root.path(), Artifact::IceAdapterDownload);
         sweep(root.path(), Artifact::Upload);
         assert!(!root.path().join(".faf-download-0123456789abcdef").exists());
         assert!(!root.path().join("upload-map-123.zip").exists());
@@ -283,6 +305,15 @@ mod tests {
         assert!(root.path().join("upload-personal.zip").exists());
         assert!(root.path().join(".faf-download-keep").exists());
         assert!(!root.path().join("MapGenerator_1.21.0.partial").exists());
+        assert!(!root
+            .path()
+            .join("neroxis-generator_1.22.2.partial")
+            .exists());
         assert!(root.path().join("MapGenerator_personal.partial").exists());
+        assert!(!root
+            .path()
+            .join("faf-ice-adapter-3.4.2.jar.partial")
+            .exists());
+        assert!(root.path().join("faf-ice-adapter-3.4.2.jar").exists());
     }
 }

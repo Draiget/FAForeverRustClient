@@ -1,0 +1,6 @@
+- Lobbies no longer show as "Now" when your PC's clock runs a few minutes behind.
+- A mod is listed once in the Mods tab even when its folder holds a copy of itself.
+- When the map generator fails, the error now says what it printed last instead of "no detail".
+- On Windows the map generator runs as a standalone program that brings its own Java.
+- When FAF's servers cannot be reached, the client gives up connecting after 5 seconds instead of 15.
+- The borderless window mode no longer leaves the game's interface in a corner at the old window size.

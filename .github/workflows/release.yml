@@ -14,7 +14,8 @@ name: Release
 # carry them anyway, because `workflow_dispatch` inputs are one line.
 #
 # The release is opened as a draft, the builds upload into it, and only when
-# every platform has succeeded is it published. Publishing is the moment two
+# every desktop build has succeeded is it published; the Android job only has to
+# have finished, and a release whose APK failed goes out without one. Publishing is the moment two
 # things happen at once: clients are offered the update, and the release
 # webhook fires, which is what the changelog bridge on Discord listens for
 # (FAForeverRustClient/Client-Release-Changelog-Bridge, `action ==
@@ -51,9 +52,11 @@ on:
         type: boolean
         default: false
       allow_existing_tag:
-        # A failed build no longer needs this: nothing was published, so the
-        # draft is still there and a plain re-run picks it up. This is for
-        # adding to a release that is already out.
+        # A failed desktop build no longer needs this: nothing was published,
+        # so the draft is still there and a plain re-run picks it up. A failed
+        # Android build leaves a published release, which "Re-run failed jobs"
+        # completes with its APK. This is for adding to a release that is
+        # already out by a new run.
         description: 'Add to an already published release instead of refusing.'
         type: boolean
         default: false
@@ -248,7 +251,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # `beforeBuildCommand` is only the frontend bundle. The helpers the app
-      # ships as resources (faf-uid, faf-pioneer, the JRE, the Java adapter) are
+      # ships as resources (faf-uid, faf-pioneer, the JRE, the experimental Java
+      # adapter; the official one is downloaded at runtime) are
       # downloaded here, and without this step `natives/` is empty and they are
       # silently missing from the installer.
       - name: Prepare bundled helpers
@@ -291,11 +295,133 @@ jobs:
           releaseId: ${{ needs.prepare.outputs.release_id }}
           args: ${{ matrix.args }}
 
+  publish-android:
+    name: Build Android
+    needs: prepare
+    # The signing key is kept as secrets of the `release` environment, not of
+    # the repository: only a run approved for that environment can read it,
+    # as `prepare` describes, while a repository secret is open to any
+    # workflow run on any branch a writer pushes. GitHub asks the reviewer to
+    # approve this job's deployment beside prepare's.
+    environment: release
+    # A hung Gradle or SDK step must not hold the desktop release: a timed-out
+    # job is a failure, which `publish` lets through, while cancelling the run
+    # would skip `publish` as well.
+    timeout-minutes: 60
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      # The release key, made once with keytool by the maintainers and kept only
+      # in the `release` environment's secrets, base64-encoded: Android installs
+      # an update only when it carries the installed app's key, so losing it
+      # strands every installed copy. Without it the job builds nothing and the
+      # release goes out without an APK.
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      # The NDK compiles the C in the dependency tree (zstd, ring and the like)
+      # and links the library.
+      NDK_VERSION: "29.0.14206865"
+    steps:
+      - name: Check for the release key
+        id: key
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: no Android build."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.key.outputs.present == 'true'
+
+      # The Gradle wrapper is a committed binary the build runs: it has to be
+      # one of Gradle's own releases (checked against Gradle's checksums).
+      - name: Validate the Gradle wrapper
+        if: steps.key.outputs.present == 'true'
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Install Rust stable with the Android target
+        if: steps.key.outputs.present == 'true'
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable, 2026-10
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+
+      - name: Setup Java
+        if: steps.key.outputs.present == 'true'
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the NDK
+        if: steps.key.outputs.present == 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "platforms;android-36" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm
+        if: steps.key.outputs.present == 'true'
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Setup Node
+        if: steps.key.outputs.present == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: lts/*
+          cache: 'pnpm'
+
+      - name: Install frontend dependencies
+        if: steps.key.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # `pnpm exec`, not `pnpm run tauri`: the package script first downloads
+      # the desktop helpers (faf-uid, the ICE adapters, a Java runtime), which
+      # an Android build has no use for.
+      - name: Build the APK
+        if: steps.key.outputs.present == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          pnpm exec tauri android build --apk --target aarch64 --ci
+          rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Upload into the draft
+        if: steps.key.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          APK=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk)
+          NAME="FAForever.Client_${VERSION}_android_arm64.apk"
+          # A rerun reuses the draft (prepare), which may already hold this APK
+          # from the run before, and GitHub refuses a second asset of the same
+          # name: the old one goes first, as tauri-action does with its own.
+          OLD=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" \
+            --jq ".[] | select(.name == \"$NAME\") | .id")
+          if [ -n "$OLD" ]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD"
+          fi
+          gh api --method POST -H "Content-Type: application/vnd.android.package-archive" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$NAME" \
+            --input "$APK" --jq .browser_download_url
+
   publish:
     name: Publish the release
     # `needs` on a matrix job waits for every platform and fails if any did,
-    # so a release missing an installer is never offered to anybody.
-    needs: [prepare, publish-tauri]
+    # so a release missing a desktop installer is never offered to anybody.
+    # The Android job only has to have finished, so that its APK is in the
+    # draft before it is published: when it fails, or builds nothing for want
+    # of the release key, the desktop installers go out without an APK, and
+    # the failed run says so.
+    needs: [prepare, publish-tauri, publish-android]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.publish-tauri.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

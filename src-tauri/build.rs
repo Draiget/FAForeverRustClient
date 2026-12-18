@@ -11,10 +11,6 @@ fn main() {
     // `pnpm tauri` prepares the native helper before a release bundle. Plain
     // Cargo workflows (tests, clippy, IDE checks) neither need nor package it;
     // debug runs resolve the helper directly from the workspace instead.
-    let java_adapter = Path::new("..")
-        .join("natives")
-        .join("java-ice-adapter")
-        .join("faf-ice-adapter.jar");
     let java_runtime = Path::new("..")
         .join("natives")
         .join("jre")
@@ -23,7 +19,6 @@ fn main() {
     let release_bundle = env::var("PROFILE").as_deref() == Ok("release");
     if (!release_bundle
         || asset.is_none_or(|name| !Path::new("..").join("natives").join(name).is_file())
-        || !java_adapter.is_file()
         || !java_runtime.is_file())
         && env::var_os("TAURI_CONFIG").is_none()
     {

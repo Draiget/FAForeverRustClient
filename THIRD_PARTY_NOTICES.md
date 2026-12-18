@@ -32,10 +32,11 @@ Jung and its contributors.
 
 ## FAF Java ICE adapter
 
-The release build downloads and redistributes the single, platform-independent
-jar from [FAForever/java-ice-adapter](https://github.com/FAForever/java-ice-adapter).
-It is distributed under the MIT License by its contributors. The download is
-pinned and verified with the SHA-256 digest published by GitHub Releases.
+The client is not shipped with this adapter. At runtime it downloads the newest
+release's platform-independent jar from
+[FAForever/java-ice-adapter](https://github.com/FAForever/java-ice-adapter) and
+checks it against the SHA-256 digest GitHub Releases publishes for it. The
+adapter is distributed under the MIT License by its contributors.
 
 ## Eclipse Temurin Java runtime
 

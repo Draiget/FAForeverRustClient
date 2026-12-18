@@ -9,6 +9,8 @@ import { native } from "../../ipc/native";
 import { Button } from "../../design-system/Button";
 import { useAppStore } from "../../store/store";
 import { useTranslation } from "../../i18n/useTranslation";
+import { GameAppSettings } from "./GameAppSettings";
+import { runsOnAndroid } from "../../shared/platform";
 
 /** Opens on the executable already set, so a fix is one click away from it. */
 function pickExe(current: string, onPicked: (path: string) => void): void {
@@ -71,6 +73,11 @@ function PathRow({
 }
 
 export function GamePathsSection() {
+  if (runsOnAndroid()) return <GameAppSettings />;
+  return <DesktopGamePaths />;
+}
+
+function DesktopGamePaths() {
   const { t } = useTranslation();
   const gamePath = useAppStore((s) => s.state.settings.gamePath);
   const replayGamePath = useAppStore((s) => s.state.settings.replayGamePath);

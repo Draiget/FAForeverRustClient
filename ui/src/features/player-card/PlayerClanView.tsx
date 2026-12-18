@@ -10,6 +10,7 @@ import { useTranslation } from "../../i18n/useTranslation";
 import { PlayerName } from "../../shared/components/nameColors";
 import { ClanManagement, LeaveClanAction } from "./ClanManagement";
 import { RecoverableImage } from "../../shared/components/RecoverableImage";
+import { Select } from "../../design-system/Select";
 
 function displayDate(value: string): string {
   return formatDate(value, t("common.notAvailable"));
@@ -27,6 +28,42 @@ export function newestOf(members: ClanMember[]): ClanMember | null {
     }
   }
   return newest;
+}
+
+/** What the roster is sorted by; the direction is a separate toggle, as in the replay search. */
+export type ClanMemberOrder = "name" | "joined" | "registered";
+
+const MEMBER_ORDERS: ClanMemberOrder[] = ["name", "joined", "registered"];
+
+/**
+ * The roster in the order the player picked (issue 839). It came in whatever
+ * order the API joined it in, which read as no order at all. Dates that do not
+ * parse go last in either direction, and ties fall back to the name, so the
+ * list never shuffles.
+ */
+export function sortClanMembers(
+  members: readonly ClanMember[],
+  order: ClanMemberOrder,
+  descending = false,
+): ClanMember[] {
+  const direction = descending ? -1 : 1;
+  const byName = (a: ClanMember, b: ClanMember) => a.login.localeCompare(b.login, undefined, { sensitivity: "base" });
+  const time = (value: string) => {
+    const at = Date.parse(value);
+    return Number.isFinite(at) ? at : null;
+  };
+  const byDate = (pick: (member: ClanMember) => string) => (a: ClanMember, b: ClanMember) => {
+    const left = time(pick(a));
+    const right = time(pick(b));
+    if (left === null || right === null) return left === right ? byName(a, b) : left === null ? 1 : -1;
+    return (left - right) * direction || byName(a, b);
+  };
+  const compare = {
+    name: (a: ClanMember, b: ClanMember) => byName(a, b) * direction,
+    joined: byDate((member) => member.joinedAt),
+    registered: byDate((member) => member.accountCreatedAt),
+  }[order];
+  return [...members].sort(compare);
 }
 
 /**
@@ -69,10 +106,16 @@ export function PlayerClanView({
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  const [order, setOrder] = useState<ClanMemberOrder>("name");
+  const [descending, setDescending] = useState(false);
   // Whether anyone still joins: "20 members" reads the same for a clan that is
   // recruiting and one nobody has joined in years.
   const newestMember = useMemo(() => newestOf(clan?.members ?? []), [clan]);
-  const members = useMemo(() => clan?.members.filter((member) => member.login.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [], [clan, search]);
+  const members = useMemo(() => sortClanMembers(
+    clan?.members.filter((member) => member.login.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [],
+    order,
+    descending,
+  ), [clan, search, order, descending]);
   // On your own card, "no clan" is not an empty state: it is the one place
   // that offers founding one and redeeming an invitation to one.
   if (!clan) {
@@ -135,7 +178,21 @@ export function PlayerClanView({
         </dl>
       </section>
       <section>
-        <div className="player-card-section-heading"><div><span className="player-card-eyebrow">{t("playerCard.clan.rosterEyebrow")}</span><h3>{t("playerCard.clan.rosterTitle")}</h3></div><label className="player-card-search"><span>{t("playerCard.clan.search")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("playerCard.clan.searchPlaceholder")} /></label></div>
+        <div className="player-card-section-heading"><div><span className="player-card-eyebrow">{t("playerCard.clan.rosterEyebrow")}</span><h3>{t("playerCard.clan.rosterTitle")}</h3></div><div className="player-clan-roster-tools"><Select<ClanMemberOrder>
+          className="player-clan-order"
+          label={t("playerCard.clan.sortBy")}
+          value={order}
+          options={MEMBER_ORDERS.map((value) => ({ value, label: t(`playerCard.clan.sort.${value}`) }))}
+          onChange={setOrder}
+        /><button
+          type="button"
+          className="player-clan-order-direction"
+          aria-label={t(descending ? "playerCard.clan.descendingAria" : "playerCard.clan.ascendingAria")}
+          title={t(descending ? "playerCard.clan.descending" : "playerCard.clan.ascending")}
+          onClick={() => setDescending((value) => !value)}
+        >
+          {descending ? "↓" : "↑"}
+        </button><label className="player-card-search"><span>{t("playerCard.clan.search")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("playerCard.clan.searchPlaceholder")} /></label></div></div>
         <div className="player-clan-members">
           {members.map((member) => (
             <button className="surface surface-interactive" key={member.playerId} onClick={() => void openPlayerCard(member.playerId, member.login)}>

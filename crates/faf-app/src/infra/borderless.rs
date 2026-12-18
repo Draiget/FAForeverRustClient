@@ -12,6 +12,13 @@
 //! off and is left alone, and so is a window that already is borderless and
 //! fills its monitor.
 //!
+//! The window is maximized once its frame is off, never stretched with
+//! `SetWindowPos`. Forged Alliance lays its interface out again when it is
+//! maximized, but not when another program resizes it: stretched, the 3D view
+//! filled the screen while the interface stayed in the corner, at the size the
+//! window had before (issue 847). Without a frame, a maximized window covers
+//! its whole monitor, taskbar included.
+//!
 //! The game builds its window more than once (the lobby, then the match, then
 //! the score screen), and each time puts the frame back, so the window is
 //! checked every second for as long as the game runs rather than once.
@@ -117,6 +124,10 @@ mod system {
     const SWP_NOZORDER: u32 = 0x0004;
     const SWP_FRAMECHANGED: u32 = 0x0020;
     const SWP_NOOWNERZORDER: u32 = 0x0200;
+    const SWP_NOSIZE: u32 = 0x0001;
+    const SWP_NOMOVE: u32 = 0x0002;
+    const SW_MAXIMIZE: i32 = 3;
+    const SW_RESTORE: i32 = 9;
 
     #[link(name = "kernel32")]
     extern "system" {
@@ -131,6 +142,7 @@ mod system {
         fn SetForegroundWindow(window: Hwnd) -> i32;
         fn ShowWindow(window: Hwnd, command: i32) -> i32;
         fn IsIconic(window: Hwnd) -> i32;
+        fn IsZoomed(window: Hwnd) -> i32;
         fn FlashWindowEx(info: *const FlashInfo) -> i32;
         fn EnumWindows(callback: extern "system" fn(Hwnd, isize) -> i32, param: isize) -> i32;
         fn GetWindowThreadProcessId(window: Hwnd, process_id: *mut u32) -> u32;
@@ -357,16 +369,22 @@ mod system {
             }
             if framed {
                 SetWindowLongPtrW(window, GWL_STYLE, style & !FRAME);
+                SetWindowPos(
+                    window,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+                );
             }
-            SetWindowPos(
-                window,
-                0,
-                screen.left,
-                screen.top,
-                screen.right - screen.left,
-                screen.bottom - screen.top,
-                SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER,
-            );
+            // A window maximized with its frame keeps that frame's smaller
+            // area until it is maximized again, so it is restored first.
+            if IsZoomed(window) != 0 {
+                ShowWindow(window, SW_RESTORE);
+            }
+            ShowWindow(window, SW_MAXIMIZE);
         }
     }
 }

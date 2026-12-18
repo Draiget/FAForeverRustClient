@@ -43,7 +43,6 @@
     "resources": {
       "../natives/faf-uid*": "natives/",
       "../natives/faf-pioneer*": "natives/",
-      "../natives/java-ice-adapter/faf-ice-adapter.jar": "natives/java-ice-adapter/faf-ice-adapter.jar",
       "../natives/exp-java-ice-adapter/faf-ice-adapter.jar": "natives/exp-java-ice-adapter/faf-ice-adapter.jar"
     },
     "icon": [

@@ -1,0 +1,1 @@
+- The Java ICE adapter now updates itself to FAF's newest release, without waiting for a client update.

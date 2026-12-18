@@ -23,6 +23,7 @@ import { hasGameResult, localRatingNote, resultNote } from "./replayValidity";
 import { useTranslation } from "../../i18n/useTranslation";
 import { ReplayNotesDialog } from "./ReplayNotesEditor";
 import { useReplayDetailResources } from "./useReplayDetailResources";
+import { matchmakerSideNames } from "./matchmakerSides";
 import { useReplayMapPreparation } from "./useReplayMapPreparation";
 import { ReplayDetailHero, ReplayMapPreviewOverlay } from "./ReplayDetailHero";
 import {
@@ -135,6 +136,12 @@ export function ReplayDetailPanel({
   const validity = onlineLookup?.type === "found"
     ? onlineLookup.payload.validity ?? ""
     : replay.validity ?? "";
+  // A matchmaker game's sides by the names the server gave them (issue 837).
+  // A local file says nothing about the leaderboard; its online record does.
+  const sideNames = useMemo(
+    () => matchmakerSideNames(onlineLookup?.type === "found" ? onlineLookup.payload : replay, detailTeams),
+    [onlineLookup, replay, detailTeams],
+  );
   // Whether there is a result to show, not whether a rating moved: see
   // `hasGameResult`. A game the server has called valid and recorded outcomes
   // for has a winner worth showing whether or not the rating journal has
@@ -212,6 +219,7 @@ export function ReplayDetailPanel({
         notRated={notRated}
         teams={detailTeams}
         onPlayerMenu={lineupPlayerMenu}
+        sideNames={sideNames}
       />
 
       <ReplayDetailToolbar

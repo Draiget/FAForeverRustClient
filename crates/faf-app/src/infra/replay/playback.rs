@@ -30,6 +30,7 @@ use tokio::sync::Mutex;
 use crate::infra::session::TokenStore;
 use crate::infra::vault_install::MAX_DOWNLOAD_BYTES;
 use crate::infra::{cache_dir, game_updater};
+use crate::ports::game_app::{GameAppPort, GameAppStart, GAME_APP_FEATURED_MOD};
 use crate::ports::{
     MapGeneratorPort, PreparationPhase, PreparationSink, PreparationStep, ProcessPort,
     ReplayPlaybackPort,
@@ -175,6 +176,11 @@ impl ReplayPlayback {
         }
         let replay = prepare_scfareplay(&path).await?;
         let mod_name = normalize_mod(&replay.mod_name);
+        // Where the game is an app of its own (Android), it plays the replay
+        // with its own files: nothing here is staged or activated for it.
+        if let Some(game_app) = crate::infra::game_app::game_app() {
+            return start_in_game_app(game_app.as_ref(), &replay, &mod_name).await;
+        }
         let mut warning = None;
 
         let target = self.preparation.install_dir();
@@ -349,6 +355,45 @@ impl ReplayPlayback {
         }
         Ok(warning)
     }
+}
+
+/// Hand `replay` to the game app, with the game version it was recorded with
+/// and its map, which the game app looks for before its game starts.
+///
+/// Only FAF's own featured mod: the game app keeps FAF's game files of
+/// `faf` alone, so a co-op or beta replay is refused here, in words, rather
+/// than by the game app's `NO_GAME_FILES`. Not its sim mods either: the
+/// game app takes a mod only once it is on the phone, which the client cannot
+/// put there yet, so a replay with mods plays without them and the warning
+/// says so.
+async fn start_in_game_app(
+    game_app: &dyn GameAppPort,
+    replay: &ScfaReplay,
+    mod_name: &str,
+) -> Result<Option<String>, String> {
+    if mod_name != GAME_APP_FEATURED_MOD {
+        return Err(format!(
+            "The engine app plays replays of FAF's own game alone, and this one is of {mod_name}."
+        ));
+    }
+    let start = GameAppStart::replay(
+        replay.path.clone(),
+        replay.game_version,
+        replay.map_folder.as_deref(),
+    );
+    crate::infra::game_app::start_checked(game_app, start).await?;
+    if replay.sim_mods.is_empty() {
+        return Ok(None);
+    }
+    let names: Vec<&str> = replay
+        .sim_mods
+        .iter()
+        .map(|(_, name)| name.as_str())
+        .collect();
+    Ok(Some(format!(
+        "The engine app plays this replay without its mods: {}",
+        names.join(", ")
+    )))
 }
 
 /// Everything extracted from a `.fafreplay`/`.scfareplay` source needed to
@@ -552,6 +597,93 @@ async fn read_replay_prefix(path: &Path) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A game app that takes every start, or refuses each with `refusal`.
+    #[derive(Default)]
+    struct RecordingGameApp {
+        starts: std::sync::Mutex<Vec<GameAppStart>>,
+        refusal: Option<String>,
+    }
+
+    #[async_trait]
+    impl GameAppPort for RecordingGameApp {
+        async fn start(&self, start: GameAppStart) -> Result<(), String> {
+            self.starts.lock().unwrap().push(start);
+            match &self.refusal {
+                Some(refusal) => Err(refusal.clone()),
+                None => Ok(()),
+            }
+        }
+    }
+
+    fn scfa_replay(sim_mods: Vec<(String, String)>) -> ScfaReplay {
+        ScfaReplay {
+            path: PathBuf::from("replay_00ff.scfareplay"),
+            mod_name: "faf".into(),
+            uid: Some(25_000_000),
+            game_version: Some(3841),
+            featured_mod_version: None,
+            map_folder: Some("SCMP_009".into()),
+            sim_mods,
+            git_sha: None,
+            git_short_sha: None,
+            build_signature: None,
+            version_name: None,
+            launched_at: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_game_app_gets_the_replay_with_its_version_and_map_and_no_switch() {
+        let game_app = RecordingGameApp::default();
+        let warning = start_in_game_app(&game_app, &scfa_replay(Vec::new()), "faf").await;
+        assert_eq!(warning, Ok(None));
+        assert_eq!(
+            game_app.starts.lock().unwrap().as_slice(),
+            [GameAppStart {
+                launch: crate::ports::game_app::GameAppLaunch::Replay(PathBuf::from(
+                    "replay_00ff.scfareplay"
+                )),
+                game_version: Some(3841),
+                map: Some("scmp_009".into()),
+                arguments: Vec::new(),
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_replay_with_mods_plays_without_them_and_says_so() {
+        let game_app = RecordingGameApp::default();
+        let mods = vec![("a1b2c3d4-uid".into(), "Supreme Score Board".into())];
+        let warning = start_in_game_app(&game_app, &scfa_replay(mods), "faf").await;
+        assert_eq!(
+            warning,
+            Ok(Some(
+                "The engine app plays this replay without its mods: Supreme Score Board".into()
+            ))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_replay_of_another_featured_mod_never_reaches_the_game_app() {
+        let game_app = RecordingGameApp::default();
+        let refused = start_in_game_app(&game_app, &scfa_replay(Vec::new()), "coop").await;
+        assert!(refused.is_err());
+        assert!(game_app.starts.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_game_app_s_refusal_is_the_launch_s_failure() {
+        let game_app = RecordingGameApp {
+            refusal: Some("No FAF game files of version 3841 (NO_GAME_FILES)".into()),
+            ..RecordingGameApp::default()
+        };
+        let result = start_in_game_app(&game_app, &scfa_replay(Vec::new()), "faf").await;
+        assert_eq!(
+            result,
+            Err("No FAF game files of version 3841 (NO_GAME_FILES)".into())
+        );
+    }
 
     #[test]
     fn an_overlay_revision_is_the_highest_featured_mod_version() {

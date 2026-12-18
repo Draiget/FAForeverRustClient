@@ -1,0 +1,4 @@
+- Matchmaker replays name each side as the game's title does, such as "Team Alice", instead of "Team 1".
+- Chat lists disconnected players in a collapsed "Away" group.
+- Clan rosters on profiles can be sorted by name, join date or account creation, ascending or descending.
+- Go back and forward through the client with the mouse's side buttons, a right-click drag, Alt+Left/Right or Escape, and switch tabs with Ctrl+Tab. Each can be turned off in Settings > General.

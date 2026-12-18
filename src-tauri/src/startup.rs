@@ -196,21 +196,11 @@ pub(crate) fn locate_bundled_helpers(app: &tauri::App) {
         }
     }
 
-    if std::env::var("FAF_ICE_ADAPTER_JAR")
-        .unwrap_or_default()
-        .is_empty()
-    {
-        if let Ok(resource_dir) = app.path().resource_dir() {
-            let bundled_adapter = resource_dir
-                .join("natives")
-                .join("java-ice-adapter")
-                .join("faf-ice-adapter.jar");
-            if bundled_adapter.is_file() {
-                std::env::set_var("FAF_ICE_ADAPTER_JAR", bundled_adapter);
-            }
-        }
-    }
-
+    // The official Java adapter is not here: it is downloaded at runtime
+    // (`infra::ice_java_release`), and `FAF_ICE_ADAPTER_JAR` is left to name a
+    // jar of one's own. A copy an older installer left in the resources is
+    // ignored.
+    //
     // The two below are also found beside the executable, which is where the
     // Windows installer puts them. A Linux package does not: the binary goes
     // to /usr/bin and the resources to /usr/lib/<product>, so without this
@@ -459,8 +449,18 @@ pub(crate) fn start_core(app: &tauri::App, backend_version: String) -> Arc<App> 
         } else {
             None
         };
-        let _ = startup_core.try_dispatch(AppCommand::Auth(AuthCommand::Restore));
-        let _ = startup_core.try_dispatch(AppCommand::Session(SessionCommand::Hello));
+        if let Err(reason) = startup_core
+            .dispatch_and_wait(AppCommand::Auth(AuthCommand::Restore))
+            .await
+        {
+            tracing::warn!(%reason, "could not restore the startup sign-in");
+        }
+        if let Err(reason) = startup_core
+            .dispatch_and_wait(AppCommand::Session(SessionCommand::Hello))
+            .await
+        {
+            tracing::error!(%reason, "could not announce backend readiness");
+        }
         // After the settings, because a launch command of the player's own
         // means the runtime is not wanted, and the original game's folder
         // picked under Paths is where the check looks for the game.
@@ -470,8 +470,13 @@ pub(crate) fn start_core(app: &tauri::App, backend_version: String) -> Arc<App> 
             ));
         }
         if let Some(cleanup) = cleanup {
-            tauri::async_runtime::spawn_blocking(move || cleanup.finish());
+            let _ = tauri::async_runtime::spawn_blocking(move || cleanup.finish()).await;
         }
+        // After the sweep, which would otherwise be free to take a download
+        // this starts for an unfinished one. Desktop only: the Android client
+        // joins no online games.
+        #[cfg(not(target_os = "android"))]
+        faf_app::infra::ice_java_release::prefetch();
     });
 
     core

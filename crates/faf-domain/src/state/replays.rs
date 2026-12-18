@@ -147,6 +147,17 @@ pub struct VaultReplay {
     /// ordered by it.
     #[serde(default)]
     pub victory_condition: String,
+    /// Technical name of the leaderboard the game was rated on: `ladder_1v1`,
+    /// `tmm_2v2` and the other matchmaker queues' boards, `global` for a
+    /// custom game. Taken from the players' rating journals; empty for a game
+    /// that changed no rating, or when the listing did not carry it.
+    ///
+    /// The API has no matchmaker flag on a game (`matchmakerQueueId` exists
+    /// in its schema only as a comment), and the title cannot tell either: a
+    /// custom game may be called "Team A Vs Team B" too. A board other than
+    /// `global` is what only a matchmaker game has (issue 837).
+    #[serde(default)]
+    pub leaderboard: String,
 }
 
 /// Order vault rows the way the API would have ordered them.
@@ -1720,6 +1731,7 @@ mod tests {
             game_version: None,
             validity: String::new(),
             victory_condition: String::new(),
+            leaderboard: String::new(),
         }
     }
 
@@ -2139,6 +2151,7 @@ mod tests {
             game_version: None,
             validity: "VALID".into(),
             victory_condition: "DEMORALIZATION".into(),
+            leaderboard: String::new(),
         }
     }
 

@@ -7,6 +7,7 @@ import { effectiveReplayMapName } from "../../shared/mapPresentation";
 import { replayMapKey, replayMapPresentation } from "./coopReplayMap";
 import { useAppStore } from "../../store/store";
 import { playerCount, replayWinner } from "./ReplayRoster";
+import { matchmakerSideNames } from "./matchmakerSides";
 import {
   formatReplayListTime,
   ReplayList,
@@ -71,7 +72,7 @@ export function OnlineReplayList({
         },
         players: {
           primary: String(playerCount(replay.teams)),
-          secondary: showResults ? (replayWinner(replay.teams) ?? undefined) : undefined,
+          secondary: showResults ? (replayWinner(replay.teams, matchmakerSideNames(replay, replay.teams)) ?? undefined) : undefined,
         },
         rating: { primary: replay.averageRating === null ? t("common.notAvailable") : String(replay.averageRating) },
         mod: {
