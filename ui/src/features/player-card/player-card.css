@@ -1780,6 +1780,51 @@ button.player-avatar-tile:disabled {
   font-size: 12px;
 }
 
+/* The roster's order beside its search (issue 839). */
+.player-clan-roster-tools {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+/* Wide enough for the longest field name in every language, so the box does
+   not change size when the field does. */
+.player-clan-order {
+  flex: 0 0 200px;
+  width: 200px;
+}
+
+.player-clan-order .select-trigger {
+  min-height: 34px;
+}
+
+/* The direction beside the field, as the replay search has it. */
+.player-clan-order-direction {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.player-clan-order-direction:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-hover);
+}
+
+.player-clan-order-direction:focus-visible {
+  border-color: var(--color-accent);
+  outline: 2px solid var(--color-accent-glow);
+}
+
 .player-clan-members {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

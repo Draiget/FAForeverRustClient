@@ -1563,6 +1563,14 @@ export type ChatUser = {
 	 *  instance per channel.
 	 */
 	elevation: string,
+	/**
+	 *  Marked away by the chat server, which on FAF means disconnected: the
+	 *  server keeps a player's seat in the channel after they leave (#743).
+	 *  Listed in a group of their own rather than not at all, as the Python
+	 *  client's "Away" does (issue 835); anything asking whether someone is
+	 *  actually here has to leave them out.
+	 */
+	away?: boolean,
 };
 
 /**
@@ -3913,6 +3921,12 @@ export type GeneralPreferences = {
 	 *  before it reads as on.
 	 */
 	keepRunningDuringGame?: boolean,
+	/**
+	 *  Going back and forward between the places the client has shown
+	 *  (issue 840). `default` so a settings file written before reads as the
+	 *  defaults.
+	 */
+	navigation?: NavigationPreferences,
 };
 
 /**  A change to [`GeneralPreferences`]; see `preference_patch!`. */
@@ -3922,6 +3936,7 @@ export type GeneralPreferencesPatch = {
 	rememberTypedEntries?: boolean,
 	filterMemory?: FilterMemory,
 	keepRunningDuringGame?: boolean,
+	navigation?: NavigationPreferences,
 };
 
 /**
@@ -6983,6 +6998,37 @@ export type NavState = {
 	changelogClientVersion: string | null,
 	/**  The link waiting to be shown, if one is. */
 	linkRequest?: LinkRequest | null,
+};
+
+/**  The key that goes back (issue 840). */
+export type NavigationBackKey =
+/**
+ *  Escape, once no dialog, menu or field is left for it to close: the
+ *  maintainers' choice of default.
+ */
+"escape" |
+/**  Backspace, outside a text field, as browsers used to. */
+"backspace" |
+/**  No key; the mouse and Alt+Left still go back. */
+"none";
+
+/**
+ *  How the player moves back and forward through the client (issue 840).
+ *
+ *  Every input is a switch of its own, because each of them is also
+ *  something else somewhere: a mouse's side buttons can be bound by its
+ *  driver, a right-button drag is where a context menu starts, and Escape
+ *  closes things.
+ */
+export type NavigationPreferences = {
+	/**  The mouse's back and forward side buttons. */
+	mouseButtons?: boolean,
+	/**  Holding the right button and dragging left goes back, right forward. */
+	mouseGestures?: boolean,
+	/**  Ctrl+Tab and Ctrl+Shift+Tab step through the tabs. */
+	cycleTabs?: boolean,
+	/**  The key that goes back, when nothing open would take it first. */
+	backKey?: NavigationBackKey,
 };
 
 /**  One announcement from the organiser. */
@@ -15367,6 +15413,18 @@ export type VaultReplay = {
 	 *  ordered by it.
 	 */
 	victoryCondition?: string,
+	/**
+	 *  Technical name of the leaderboard the game was rated on: `ladder_1v1`,
+	 *  `tmm_2v2` and the other matchmaker queues' boards, `global` for a
+	 *  custom game. Taken from the players' rating journals; empty for a game
+	 *  that changed no rating, or when the listing did not carry it.
+	 *
+	 *  The API has no matchmaker flag on a game (`matchmakerQueueId` exists
+	 *  in its schema only as a comment), and the title cannot tell either: a
+	 *  custom game may be called "Team A Vs Team B" too. A board other than
+	 *  `global` is what only a matchmaker game has (issue 837).
+	 */
+	leaderboard?: string,
 };
 
 /**
