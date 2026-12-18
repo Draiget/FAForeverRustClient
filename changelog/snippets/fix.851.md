@@ -1,1 +1,0 @@
-- "My replays" also lists the games you hosted or joined as an observer.

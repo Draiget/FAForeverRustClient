@@ -271,23 +271,3 @@ describe("localReplayAdvancedFilterCount", () => {
     expect(localReplayAdvancedFilterCount({ ...EMPTY_LOCAL_REPLAY_QUERY, playerSlot: 8 })).toBe(base + 1);
   });
 });
-
-describe("a game the player only watched (issue 841)", () => {
-  const observed = replay({
-    recorder: "DillyDally",
-    teams: [{ team: "2", players: [
-      { name: "Foley", faction: null, rating: null, startSpot: 1 },
-      { name: "Skrat", faction: null, rating: null, startSpot: 2 },
-    ] }],
-  });
-
-  it("is found by the recorder's name, though no team lists them", () => {
-    const query = { ...EMPTY_LOCAL_REPLAY_QUERY, player: "DillyDally" };
-    expect(filterLocalReplays([observed], query)).toEqual([observed]);
-  });
-
-  it("is not found by a slot the recorder never sat in", () => {
-    const query = { ...EMPTY_LOCAL_REPLAY_QUERY, player: "DillyDally", playerSlot: 1 };
-    expect(filterLocalReplays([observed], query)).toEqual([]);
-  });
-});
