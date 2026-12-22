@@ -12,6 +12,14 @@
 //! off and is left alone, and so is a window that already is borderless and
 //! fills its monitor.
 //!
+//! Only a window this helper took the frame off is ever maximized again, and
+//! never one that is minimized, nor while another program is in front (#853).
+//! A fullscreen game minimizes itself when it loses focus; the helper used to
+//! find it frameless and smaller than the screen and maximize it, which
+//! brought it back over whatever the player had switched to, within a second,
+//! every time. Matchmaker games that ended right after the game logged
+//! "Minimized" (#843) look like the same thing.
+//!
 //! The window is maximized once its frame is off, never stretched with
 //! `SetWindowPos`. Forged Alliance lays its interface out again when it is
 //! maximized, but not when another program resizes it: stretched, the 3D view
@@ -197,6 +205,11 @@ mod system {
             );
             return;
         };
+        // The windows this helper took the frame off. The game builds a new
+        // one for the lobby, the match and the score screen, so this grows by
+        // a handle or two per game; a handle Windows reuses for another of the
+        // game's windows is still the game's.
+        let mut unframed: Vec<Hwnd> = Vec::new();
         while game.still_running_after(1_000) {
             // Asked again every time: a launch command starts the game a
             // moment after it starts itself.
@@ -205,9 +218,28 @@ mod system {
                 Some(file) => games_below(pid, file),
             };
             if let Some(window) = main_window(&pids) {
-                make_borderless(window);
+                if in_front(&pids) && make_borderless(window, unframed.contains(&window)) {
+                    unframed.push(window);
+                }
             }
         }
+    }
+
+    /// Whether one of the game's processes owns the window in front. Showing a
+    /// window maximized also activates it, so nothing is done to the game's
+    /// window while the player is looking at something else.
+    fn in_front(pids: &[u32]) -> bool {
+        // Sound: a null foreground window makes the second call fail and
+        // leaves the pid at zero; otherwise a handle Windows just returned and
+        // a valid out pointer.
+        let mut owner = 0u32;
+        unsafe {
+            let foreground = GetForegroundWindow();
+            if foreground != 0 {
+                GetWindowThreadProcessId(foreground, &mut owner);
+            }
+        }
+        owner != 0 && pids.contains(&owner)
     }
 
     /// The processes below `pid` that run `game_file`. A process keeps the id
@@ -344,13 +376,26 @@ mod system {
         (search.found != 0).then_some(search.found)
     }
 
-    fn make_borderless(window: Hwnd) {
+    /// Take the frame off `window` and maximize it, or maximize it again if
+    /// `ours` (this helper took its frame off before) and the game restored
+    /// it. Returns whether the frame came off now.
+    ///
+    /// A minimized window is left minimized, and a frameless window that is
+    /// not `ours` is exclusive fullscreen or the player's own borderless
+    /// setup, and is left alone (#853).
+    fn make_borderless(window: Hwnd, ours: bool) -> bool {
         // Sound: every call below takes the window handle found above and
         // plain values or pointers to locals; a window that closed meanwhile
         // makes them fail, which is harmless.
         unsafe {
+            if IsIconic(window) != 0 {
+                return false;
+            }
             let style = GetWindowLongPtrW(window, GWL_STYLE);
             let framed = style & FRAME != 0;
+            if !framed && !ours {
+                return false;
+            }
             let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
             let mut info = MonitorInfo {
                 size: std::mem::size_of::<MonitorInfo>() as u32,
@@ -359,13 +404,13 @@ mod system {
                 flags: 0,
             };
             if monitor == 0 || GetMonitorInfoW(monitor, &mut info) == 0 {
-                return;
+                return false;
             }
             let screen = info.monitor;
             let mut current = Rect::default();
             GetWindowRect(window, &mut current);
             if !framed && current == screen {
-                return;
+                return false;
             }
             if framed {
                 SetWindowLongPtrW(window, GWL_STYLE, style & !FRAME);
@@ -385,6 +430,7 @@ mod system {
                 ShowWindow(window, SW_RESTORE);
             }
             ShowWindow(window, SW_MAXIMIZE);
+            framed
         }
     }
 }
