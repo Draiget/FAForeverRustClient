@@ -10,7 +10,7 @@ import "./auth.css";
 import { Button } from "../../design-system/Button";
 import { Icon } from "../../design-system/Icon";
 import { StatusNotice } from "../../design-system/StatusNotice";
-import { ACCOUNT_LINKS, openExternalUrl } from "../../shared/externalLinks";
+import { ACCOUNT_LINKS, openExternalUrl, openHttpsUrl } from "../../shared/externalLinks";
 import { plainError } from "../../shared/plainError";
 import { gameAppNeedsSetup, gameAppStateKey, useGameAppStatus } from "../../shared/gameApp";
 import { runsOnAndroid } from "../../shared/platform";
@@ -109,6 +109,15 @@ export function LoginView() {
     (s) => !android && s.state.install.checked && !s.state.install.gameReady,
   );
   const gamePending = useAppStore((s) => s.state.install.gamePending);
+  // On Android the backend has no way to the system's browser (#855), so the
+  // page opens the sign-in address through the app's own opener, once per
+  // attempt: every attempt offers a new address. The link stays on screen
+  // for when nothing comes up.
+  const signInLink = auth.signInLink;
+  useEffect(() => {
+    if (!android || !signInLink) return;
+    openHttpsUrl(signInLink).catch(() => undefined);
+  }, [android, signInLink]);
   const [remember, setRemember] = useState(generalPreferences.autoLogin ?? true);
   // What was pressed last, so Retry beside a failure does that again rather
   // than always signing in: "Forged Alliance is already running" answered the

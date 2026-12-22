@@ -17,22 +17,35 @@
 //! So on Linux the launcher gets the environment the player's session had,
 //! and a launcher that is still running after a moment is left to it: it has
 //! the URL either way.
+//!
+//! Android is a Unix too, but has no `xdg-open` and no way for this crate to
+//! send an intent: there the page opens the address through the app's own
+//! opener as soon as the sign-in offers it (#855), and this says so rather
+//! than looking for a launcher that is not there.
 
 use std::io;
 
 /// Open `url` in the user's browser.
 pub(crate) fn open_url(url: &str) -> io::Result<()> {
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(target_os = "android")]
+    {
+        let _ = url;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "on Android the page opens the browser",
+        ))
+    }
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
     {
         linux::open_url(url)
     }
-    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    #[cfg(any(not(unix), target_os = "macos"))]
     {
         open::that(url)
     }
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
 mod linux {
     use std::ffi::{OsStr, OsString};
     use std::io;
@@ -177,7 +190,7 @@ mod linux {
     }
 }
 
-#[cfg(all(test, unix, not(target_os = "macos")))]
+#[cfg(all(test, unix, not(target_os = "macos"), not(target_os = "android")))]
 mod tests {
     use super::linux::environment_outside;
     use std::ffi::OsString;
