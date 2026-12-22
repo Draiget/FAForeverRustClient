@@ -283,7 +283,7 @@ describe("BracketView and SwissRounds, mounted", () => {
     expect(screen.getByText("0-1")).toBeDefined();
   });
 
-  it("respects streamer masking and showPlayers in Swiss rounds", () => {
+  it("respects streamer masking and showPlayers in Swiss rounds", async () => {
     const event = tourney({
       bracketKind: "swiss",
       teamSize: 2,
@@ -328,7 +328,12 @@ describe("BracketView and SwissRounds, mounted", () => {
     expect(row.getByText("Cara, Dan")).toBeDefined();
     expect(row.getByText("Played")).toBeDefined();
     expect(row.queryByText("2")).toBeNull();
-    // Replays stay available for casters even while scores are masked.
-    expect(row.getByRole("button", { name: "Game 1: watch replay 99001 in the client" })).toBeDefined();
+    // Replays stay available for casters even while scores are masked, behind
+    // the list button, which then shows no count: one game looks like three
+    // (#864).
+    const replays = row.getByRole("button", { name: "FAF replays, in game order" });
+    expect(replays.querySelector(".mono")).toBeNull();
+    await userEvent.click(replays);
+    expect(screen.getByRole("menuitem", { name: /Game 1/ })).toBeDefined();
   });
 });
