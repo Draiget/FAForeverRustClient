@@ -532,7 +532,7 @@ impl OAuthAuth {
             .form(&params)
             .send()
             .await
-            .map_err(|e| AuthError::new(format!("Token request failed: {e}")))?;
+            .map_err(|e| AuthError::new(format!("Token request failed: {}", with_causes(&e))))?;
 
         if !resp.status().is_success() {
             let status = resp.status();
@@ -559,7 +559,7 @@ impl OAuthAuth {
             .header(reqwest::header::ACCEPT, "application/json")
             .send()
             .await
-            .map_err(|e| AuthError::new(format!("/me request failed: {e}")))?;
+            .map_err(|e| AuthError::new(format!("/me request failed: {}", with_causes(&e))))?;
 
         if !resp.status().is_success() {
             return Err(AuthError::new(format!(
@@ -593,6 +593,25 @@ impl OAuthAuth {
     fn clear_refresh_token(&self) {
         self.credentials.clear();
     }
+}
+
+/// An error and the causes behind it, as one line (#856). `reqwest` says only
+/// "error sending request for url (...)", and what a player on a phone needs
+/// to tell apart is behind it: a name that did not resolve, a connection
+/// refused, a certificate. None of it carries the code or a token: the code
+/// travels in the request's body, never in its address.
+fn with_causes(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut line = error.to_string();
+    let mut cause = error.source();
+    while let Some(next) = cause {
+        let said = next.to_string();
+        if !line.contains(&said) {
+            line.push_str(": ");
+            line.push_str(&said);
+        }
+        cause = next.source();
+    }
+    line
 }
 
 // Free functions so the background refresh task can use them without holding a

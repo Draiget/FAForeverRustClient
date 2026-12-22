@@ -62,6 +62,25 @@
   line-height: 1.45;
 }
 
+/* The reason as it was sent, behind a tap: a phone has no hover (#856). */
+.login-error-detail {
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.login-error-detail > summary {
+  cursor: pointer;
+}
+
+.login-error-detail > code {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .login-link-row {
   display: flex;
   gap: 6px;

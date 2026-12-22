@@ -241,16 +241,23 @@ export function LoginView() {
 
         {/* In a sentence a player can act on. The reason as it was sent
             ("Token request failed: error sending request for url (...)") is
-            kept on hover, for whoever reads a bug report. */}
+            kept on hover, for whoever reads a bug report, and behind a tap,
+            where there is no hover (#856): which step failed, and why. */}
         {auth.status === "failed" && auth.error && (
-          <StatusNotice
-            tone="error"
-            className="login-error"
-            action={retry ? { label: t("common.retry"), onClick: retry } : undefined}
-            detail={auth.error}
-          >
-            {plainError(auth.error)}
-          </StatusNotice>
+          <>
+            <StatusNotice
+              tone="error"
+              className="login-error"
+              action={retry ? { label: t("common.retry"), onClick: retry } : undefined}
+              detail={auth.error}
+            >
+              {plainError(auth.error)}
+            </StatusNotice>
+            <details className="login-error-detail">
+              <summary>{t("auth.errorDetail")}</summary>
+              <code>{auth.error}</code>
+            </details>
+          </>
         )}
 
         <nav className="login-account-links" aria-label={t("auth.helpNav")}>

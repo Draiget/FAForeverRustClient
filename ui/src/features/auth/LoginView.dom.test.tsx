@@ -39,6 +39,9 @@ describe("a failed sign-in, mounted", () => {
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText(en["errors.cause.offline"]).getAttribute("title")).toBe(reason);
     expect(alert.textContent).not.toContain("Token request failed");
+    // And behind a tap, where there is no hover (#856).
+    expect(screen.getByText(reason).closest("details")).not.toBeNull();
+    expect(screen.getByText(en["auth.errorDetail"])).toBeTruthy();
 
     clearSentCommands();
     await user.click(within(alert).getByRole("button", { name: en["common.retry"] }));
