@@ -9,20 +9,22 @@ use faf_domain::protocol::game_outcome::{
 use faf_domain::protocol::rating::{displayed, whole_points};
 use faf_domain::state::{
     aggregate_map_stats, sort_league_placements, sort_rating_summaries, AccountLookupMatch,
-    ClanMember, MatchmakerPlayerProfile, PlayedGame, PlayerAchievement, PlayerAchievementState,
-    PlayerAvatar, PlayerCardProfile, PlayerClan, PlayerEventCount, PlayerLeaguePlacement,
-    PlayerMapStats, PlayerNameRecord, PlayerRatingSummary, PlayerSummary, RatingHistoryPage,
-    RatingHistoryPeriod, RatingHistoryPoint, RatingHistoryQuery,
+    AvailableAvatar, ClanMember, MatchmakerPlayerProfile, PlayedGame, PlayerAchievement,
+    PlayerAchievementState, PlayerAvatar, PlayerCardProfile, PlayerClan, PlayerEventCount,
+    PlayerLeaguePlacement, PlayerMapStats, PlayerNameRecord, PlayerRatingSummary, PlayerSummary,
+    RatingHistoryPage, RatingHistoryPeriod, RatingHistoryPoint, RatingHistoryQuery,
 };
 use serde_json::Value;
 
 use crate::infra::env_or;
 use crate::infra::jsonapi::{
-    document_index as index, fetch_document, fetch_document_typed, rel_many, rel_one, value_f64,
-    value_i32, value_string, JsonApiDoc, JsonApiResource as Resource, ResourceIndex as Index,
+    document_index as index, fetch_document, fetch_document_typed, patch_document, rel_many,
+    rel_one, value_f64, value_i32, value_string, JsonApiDoc, JsonApiResource as Resource,
+    ResourceIndex as Index,
 };
 use crate::infra::league_keys::{division_key, subdivision_key};
 use crate::ports::{PlayerCardPort, RequestError};
+use crate::sync::LockExt;
 
 const MAX_PAGE_SIZE: usize = 10_000;
 
@@ -73,6 +75,10 @@ pub struct PlayerCardClient {
     config: PlayerCardConfig,
     tokens: crate::infra::session::TokenStore,
     http: reqwest::Client,
+    /// The API id of each avatar [`PlayerCardPort::own_avatars`] listed last,
+    /// by its address. The choice is written by id, and everything above this
+    /// port knows an avatar by its address.
+    avatar_ids: std::sync::Mutex<HashMap<String, String>>,
 }
 
 impl PlayerCardClient {
@@ -81,6 +87,7 @@ impl PlayerCardClient {
             config,
             tokens,
             http: super::http::shared_http_client(),
+            avatar_ids: std::sync::Mutex::new(HashMap::new()),
         }
     }
 
@@ -671,6 +678,79 @@ impl PlayerCardPort for PlayerCardClient {
         self.scan_map_stats(player_id, limit.clamp(1, MAX_HISTORY_GAMES))
             .await
     }
+
+    async fn own_avatars(&self, player_id: i32) -> Result<Vec<AvailableAvatar>, String> {
+        let token = self.token()?;
+        let mut url = self.url("avatarAssignment")?;
+        url.query_pairs_mut()
+            .append_pair("filter", &format!("player.id=={player_id}"))
+            .append_pair("include", "avatar")
+            .append_pair("page[size]", &HISTORY_PAGE_SIZE.to_string());
+        let listed = own_avatars_in(&self.get(url, &token).await?);
+        *self.avatar_ids.lock_or_recover() = listed
+            .iter()
+            .map(|(id, avatar)| (avatar.url.clone(), id.clone()))
+            .collect();
+        Ok(listed.into_iter().map(|(_, avatar)| avatar).collect())
+    }
+
+    async fn wear_avatar(&self, player_id: i32, url: Option<&str>) -> Result<(), String> {
+        let avatar = match url {
+            None => Value::Null,
+            Some(url) => {
+                let known = self.avatar_ids.lock_or_recover().get(url).cloned();
+                let id = match known {
+                    Some(id) => id,
+                    // Listed before this client last asked, or never: ask
+                    // again rather than refuse an avatar the player owns.
+                    None => {
+                        self.own_avatars(player_id).await?;
+                        self.avatar_ids
+                            .lock_or_recover()
+                            .get(url)
+                            .cloned()
+                            .ok_or_else(|| "That avatar is not one of yours.".to_string())?
+                    }
+                };
+                serde_json::json!({ "type": "avatar", "id": id })
+            }
+        };
+        let token = self.token()?;
+        let target = self.url(&format!("player/{player_id}"))?;
+        // The player's own `currentAvatar`, as the Java client writes it
+        // (`AvatarService.selectAvatar`). The API checks that the avatar is
+        // assigned to the player, and taking it off (`null`) is always allowed.
+        let data = serde_json::json!({
+            "type": "player",
+            "id": player_id.to_string(),
+            "relationships": { "currentAvatar": { "data": avatar } },
+        });
+        patch_document(&self.http, target, &token, data)
+            .await
+            .map_err(|error| error.to_string())
+    }
+}
+
+/// The avatars of an `avatarAssignment` listing with its avatars included, as
+/// (avatar id, avatar), in the order the API listed them.
+fn own_avatars_in(doc: &JsonApiDoc) -> Vec<(String, AvailableAvatar)> {
+    let index = index(doc);
+    let mut seen = std::collections::HashSet::new();
+    doc.data
+        .iter()
+        .filter_map(|assignment| related(assignment, "avatar", &index))
+        .filter(|avatar| seen.insert(avatar.id.clone()))
+        .map(|avatar| {
+            (
+                avatar.id.clone(),
+                AvailableAvatar {
+                    url: text(avatar, "url"),
+                    tooltip: text(avatar, "tooltip"),
+                },
+            )
+        })
+        .filter(|(_, avatar)| !avatar.url.is_empty())
+        .collect()
 }
 
 impl PlayerCardClient {
@@ -1776,6 +1856,23 @@ impl PlayerCardPort for FakePlayerCard {
         Err("map statistics are unavailable in offline mode".into())
     }
 
+    async fn own_avatars(&self, _player_id: i32) -> Result<Vec<AvailableAvatar>, String> {
+        Ok(vec![
+            AvailableAvatar {
+                url: "https://content.faforever.com/faf/avatars/GW_Cybran.png".into(),
+                tooltip: "Cybran Galactic War".into(),
+            },
+            AvailableAvatar {
+                url: "https://content.faforever.com/faf/avatars/GW_Aeon.png".into(),
+                tooltip: "Aeon Galactic War".into(),
+            },
+        ])
+    }
+
+    async fn wear_avatar(&self, _player_id: i32, _url: Option<&str>) -> Result<(), String> {
+        Ok(())
+    }
+
     async fn search_players(
         &self,
         query: &str,
@@ -2046,6 +2143,48 @@ fn fake_events() -> Vec<PlayerEventCount> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn own_avatars_are_the_assigned_avatars_with_their_ids() {
+        // Two assignments of one avatar list it once; an assignment whose
+        // avatar is not included, or has no address, lists nothing.
+        let doc: JsonApiDoc = serde_json::from_value(json!({
+            "data": [
+                { "type": "avatarAssignment", "id": "1", "relationships": { "avatar": { "data": { "type": "avatar", "id": "45" } } } },
+                { "type": "avatarAssignment", "id": "2", "relationships": { "avatar": { "data": { "type": "avatar", "id": "7" } } } },
+                { "type": "avatarAssignment", "id": "3", "relationships": { "avatar": { "data": { "type": "avatar", "id": "45" } } } },
+                { "type": "avatarAssignment", "id": "4", "relationships": { "avatar": { "data": { "type": "avatar", "id": "99" } } } },
+                { "type": "avatarAssignment", "id": "5", "relationships": { "avatar": { "data": { "type": "avatar", "id": "8" } } } }
+            ],
+            "included": [
+                { "type": "avatar", "id": "45", "attributes": { "url": "https://content.faforever.com/faf/avatars/Lightning%20Bolt.png", "tooltip": "Lightning" } },
+                { "type": "avatar", "id": "7", "attributes": { "url": "https://content.faforever.com/faf/avatars/aeon.png", "tooltip": "" } },
+                { "type": "avatar", "id": "8", "attributes": { "tooltip": "No picture" } }
+            ]
+        }))
+        .unwrap();
+        let listed = own_avatars_in(&doc);
+        assert_eq!(
+            listed,
+            vec![
+                (
+                    "45".to_string(),
+                    AvailableAvatar {
+                        url: "https://content.faforever.com/faf/avatars/Lightning%20Bolt.png"
+                            .into(),
+                        tooltip: "Lightning".into(),
+                    }
+                ),
+                (
+                    "7".to_string(),
+                    AvailableAvatar {
+                        url: "https://content.faforever.com/faf/avatars/aeon.png".into(),
+                        tooltip: String::new(),
+                    }
+                ),
+            ]
+        );
+    }
 
     #[test]
     fn staff_are_the_members_the_groups_include_once_each() {

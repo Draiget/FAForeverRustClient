@@ -10,8 +10,8 @@
 
 use async_trait::async_trait;
 use faf_domain::state::{
-    AvailableAvatar, Contact, FailureCause, Game, GameLaunch, HostGameConfig, LobbyUnavailable,
-    MatchmakerQueue, MatchmakingState, PartyState, PlayerProfile, PlayerVeto, Relation,
+    Contact, FailureCause, Game, GameLaunch, HostGameConfig, LobbyUnavailable, MatchmakerQueue,
+    MatchmakingState, PartyState, PlayerProfile, PlayerVeto, Relation,
 };
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -93,8 +93,6 @@ pub enum LobbyUpdate {
     /// Includes the last known profile so the service can classify the
     /// departure before removing it from online state.
     PlayersRemoved(Vec<PlayerProfile>),
-    /// Available choices returned by `avatar/list_avatar`.
-    Avatars(Vec<AvailableAvatar>),
     /// A server-authored operational message. Unlike ordinary event alerts,
     /// these must remain visible because they may explain a forced disconnect
     /// or game termination.
@@ -229,14 +227,6 @@ pub trait LobbyPort: Send + Sync {
     ) -> bool;
 
     fn set_player_vetoes(&self, vetoes: Vec<PlayerVeto>);
-
-    /// Request the authenticated player's available avatars. Returns `false`
-    /// when there is no live connection or the outgoing queue is full.
-    fn request_avatars(&self) -> bool;
-
-    /// Select an avatar by its server-provided URL, or clear it with `None`.
-    /// Returns whether the command was accepted by the outgoing connection.
-    fn select_avatar(&self, url: Option<String>) -> bool;
 
     /// Tell the server this client is still in game `game_id`
     /// (`restore_game_session`).

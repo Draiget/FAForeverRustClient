@@ -582,8 +582,8 @@ pub enum LobbyStatus {
     Connected,
 }
 
-/// One avatar the lobby server allows the authenticated player to select.
-/// The URL is also the protocol identifier used by `avatar/select`.
+/// One avatar the authenticated player may wear: one of their avatar
+/// assignments in the FAF API, which is also where it is chosen (#861).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AvailableAvatar {

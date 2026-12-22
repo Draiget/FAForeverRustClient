@@ -397,9 +397,9 @@ function Avatars({ profile, selectable }: { profile: PlayerCardProfile; selectab
   // A refused choice says so: a tile that did nothing on a click was the
   // whole of #597's report.
   const selectFailed = useAppStore((store) => store.state.lobby.avatarSelectionStatus === "failed");
-  // The same command the avatar picker sends. The server has no
-  // acknowledgement for it, so the card marks the new one at once from
-  // `avatarSelected` rather than waiting for a reload.
+  // The same command the avatar picker sends, written through the FAF API
+  // (#861). The card marks the new one at once from `avatarSelected` rather
+  // than waiting for a reload.
   const wear = (url: string | null) => ipc.send({ kind: "Lobby", command: { type: "selectAvatar", payload: { url } } });
   if (profile.avatars.length === 0) return null;
   const worn = profile.avatars.find((avatar) => avatar.selected);

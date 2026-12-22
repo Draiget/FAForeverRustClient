@@ -321,11 +321,11 @@ pub async fn handle(cmd: LobbyCommand, ctx: &ServiceCtx, out: &EventSink) {
         LobbyCommand::SetPlayerVetoes { vetoes } => {
             matchmaking::set_player_vetoes(vetoes, ctx, out).await
         }
-        LobbyCommand::LoadAvatars => avatars::load_avatars(ctx, out),
+        LobbyCommand::LoadAvatars => avatars::load_avatars(ctx, out).await,
         LobbyCommand::SelectAvatar { url } => {
-            // Remembered in the server's spelling, which is what the fallback
-            // compares with the avatar list and `player_info`.
-            if let Some(sent) = avatars::select_avatar(ctx, out, url) {
+            // Remembered in the list's spelling, which is what the fallback
+            // reads everything in.
+            if let Some(sent) = avatars::select_avatar(ctx, out, url).await {
                 avatars::remember_own_avatar(ctx, out, &sent).await;
             }
         }

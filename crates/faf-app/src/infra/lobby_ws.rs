@@ -430,14 +430,6 @@ impl LobbyPort for LobbyClient {
         let _ = self.send_message(ClientMessage::SetPlayerVetoes { vetoes });
     }
 
-    fn request_avatars(&self) -> bool {
-        self.send_message(ClientMessage::ListAvatars)
-    }
-
-    fn select_avatar(&self, url: Option<String>) -> bool {
-        self.send_message(ClientMessage::SelectAvatar { url })
-    }
-
     fn restore_game_session(&self, game_id: i32) -> bool {
         let sent = self.send_message(ClientMessage::RestoreGameSession { game_id });
         if !sent {

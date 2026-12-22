@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use faf_domain::state::{
-    AvailableAvatar, Contact, Game, GameLaunch, HostGameConfig, MatchmakerQueue, MatchmakingState,
-    PlayerProfile, PlayerVeto, RatingRange, Relation,
+    Contact, Game, GameLaunch, HostGameConfig, MatchmakerQueue, MatchmakingState, PlayerProfile,
+    PlayerVeto, RatingRange, Relation,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -322,31 +322,6 @@ impl LobbyPort for FakeLobby {
                 })
                 .await;
         });
-    }
-
-    fn request_avatars(&self) -> bool {
-        let Some(tx) = self.updates.lock_or_recover().clone() else {
-            return false;
-        };
-        tokio::spawn(async move {
-            let _ = tx
-                .send(LobbyUpdate::Avatars(vec![
-                    AvailableAvatar {
-                        url: "https://content.faforever.com/faf/avatars/GW_Cybran.png".into(),
-                        tooltip: "Cybran Galactic War".into(),
-                    },
-                    AvailableAvatar {
-                        url: "https://content.faforever.com/faf/avatars/GW_Aeon.png".into(),
-                        tooltip: "Aeon Galactic War".into(),
-                    },
-                ]))
-                .await;
-        });
-        true
-    }
-
-    fn select_avatar(&self, _url: Option<String>) -> bool {
-        self.updates.lock_or_recover().is_some()
     }
 
     fn restore_game_session(&self, _game_id: i32) -> bool {

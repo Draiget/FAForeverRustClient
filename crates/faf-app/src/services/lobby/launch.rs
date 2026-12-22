@@ -21,6 +21,9 @@ pub(super) struct Background<'a> {
     /// Calls that update off when dropped: when the leader stops the search,
     /// and with the loop when the connection ends.
     pub(super) warm_up_called_off: Option<tokio_util::sync::DropGuard>,
+    /// The avatar list asked for at login, and the fallback after it. An API
+    /// request, so it runs beside the updates rather than holding them up.
+    pub(super) avatars: Option<BoxFuture<'a, ()>>,
 }
 
 /// The game being launched or played, as far as the lobby loop is concerned.

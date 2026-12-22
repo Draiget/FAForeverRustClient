@@ -1,5 +1,11 @@
 //! Avatars: asking which ones this account may wear, choosing one, and putting
 //! the previous one back when the one chosen last has lapsed.
+//!
+//! Both through the FAF API, no longer over the lobby protocol (#861): the API
+//! writes the choice and tells the lobby server, which sends the new avatar to
+//! everyone in a `player_info`. The Java client moved the same way
+//! (`AvatarService`, FAForever/downlords-faf-client#3536), and the lobby's
+//! avatar commands are expected to go.
 
 use faf_domain::state::{
     reconcile_avatar, remember_avatar, AvailableAvatar, AvatarListStatus, AvatarReconciliation,
@@ -9,29 +15,37 @@ use faf_domain::state::{
 use crate::runtime::{EventSink, ServiceCtx};
 use crate::services::notifications;
 
-/// Ask the server which avatars this account may wear.
+/// Ask the API which avatars this account may wear, then run the fallback.
 ///
 /// The picker asks when it opens. Login asks too, because the avatar fallback
 /// below cannot tell a lapsed avatar from a cleared one without the list.
-pub(super) fn load_avatars(ctx: &ServiceCtx, out: &EventSink) {
+pub(super) async fn load_avatars(ctx: &ServiceCtx, out: &EventSink) {
     out.emit(LobbyEvent::AvatarsLoading);
-    if !ctx.ports.lobby.request_avatars() {
+    let Some(player_id) = out.with_state(|state| state.auth.player.as_ref().map(|me| me.id)) else {
         out.emit(LobbyEvent::AvatarsLoadFailed {
-            reason: "Connect to the FAF lobby before loading avatars.".into(),
+            reason: "Sign in to FAF before loading avatars.".into(),
         });
+        return;
+    };
+    match ctx.ports.player_card.own_avatars(player_id).await {
+        Ok(avatars) => {
+            out.emit(LobbyEvent::AvatarsLoaded { avatars });
+            reconcile_own_avatar(ctx, out).await;
+        }
+        Err(reason) => out.emit(LobbyEvent::AvatarsLoadFailed { reason }),
     }
 }
 
 /// The part of an avatar address both of FAF's spellings agree on: the file
 /// name, percent-decoded and lower-cased.
 ///
-/// The lobby server lists and accepts avatars by `avatars_list.url`, a string
-/// stored in its database. The FAF API builds its own `avatar.url` from the
-/// file name and the content host, path-encoded. The player card reads the
-/// API, so a click there carried the API's spelling, and wherever the two
-/// differ (an older host, `http`, a space against `%20`) the exact comparison
-/// below refused it without a word: two of one player's avatars could not be
-/// worn at all (#597).
+/// The lobby server sends avatars by `avatars_list.url`, a string stored in
+/// its database, and that is the spelling of every `player_info`. The FAF API
+/// builds its own `avatar.url` from the file name and the content host,
+/// path-encoded, and lists and chooses avatars in that one. Wherever the two
+/// differ (an older host, `http`, a space against `%20`) an exact comparison
+/// tells two spellings of one avatar apart: two of one player's avatars once
+/// could not be worn at all that way (#597).
 fn avatar_key(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or_default();
     let file = path.rsplit('/').next().unwrap_or_default();
@@ -75,13 +89,23 @@ fn find_available<'a>(available: &'a [AvailableAvatar], url: &str) -> Option<&'a
         })
 }
 
+/// An avatar address in the spelling of the list, when it is in the list in
+/// either spelling; empty stays empty, and an address not in it stays as it is.
+fn listed_spelling(available: &[AvailableAvatar], url: &str) -> String {
+    if url.is_empty() {
+        return String::new();
+    }
+    find_available(available, url).map_or_else(|| url.to_string(), |avatar| avatar.url.clone())
+}
+
 /// Send an avatar choice, `None` for no avatar, and mirror it into the player
 /// card and the player directory.
 ///
-/// Shared by the picker and the fallback. Returns the address the server was
-/// sent, in its own spelling (empty for no avatar), or `None` when nothing was
-/// sent; a refusal has already been reported on the selection status.
-pub(super) fn select_avatar(
+/// Shared by the picker and the fallback. Returns the address the API was
+/// sent, in the list's spelling (empty for no avatar), or `None` when nothing
+/// was sent or the API refused it; either has already been reported on the
+/// selection status.
+pub(super) async fn select_avatar(
     ctx: &ServiceCtx,
     out: &EventSink,
     url: Option<String>,
@@ -114,13 +138,22 @@ pub(super) fn select_avatar(
         },
         None => None,
     };
-    // What the server compares against, whichever spelling was clicked.
+    // The list's own spelling, whichever one was clicked.
     let sent = choice.as_ref().map(|avatar| avatar.url.clone());
 
-    if !ctx.ports.lobby.select_avatar(sent.clone()) {
+    let Some(me) = player.as_ref() else {
         out.emit(LobbyEvent::AvatarSelectionFailed {
-            reason: "The avatar could not be sent because the lobby is disconnected.".into(),
+            reason: "Sign in to FAF before choosing an avatar.".into(),
         });
+        return None;
+    };
+    if let Err(reason) = ctx
+        .ports
+        .player_card
+        .wear_avatar(me.id, sent.as_deref())
+        .await
+    {
+        out.emit(LobbyEvent::AvatarSelectionFailed { reason });
         return None;
     }
 
@@ -175,10 +208,16 @@ pub(super) async fn remember_own_avatar(ctx: &ServiceCtx, out: &EventSink, url: 
 /// the player's, typically a rotational tournament avatar that went to the
 /// next winner; see `faf_domain::state::reconcile_avatar` for the rules.
 ///
-/// Needs two things the server sends separately and in no fixed order, the
-/// list of avatars this account may wear and our own `player_info`, so it is
-/// called when either arrives and does nothing until both have. Running it
-/// again is harmless: once the choice is remembered, the next pass keeps it.
+/// Needs two things that arrive separately and in no fixed order, the list of
+/// avatars this account may wear (from the API) and our own `player_info`
+/// (from the lobby), so it is called when either arrives and does nothing
+/// until both have. Running it again is harmless: once the choice is
+/// remembered, the next pass keeps it.
+///
+/// The two come in different spellings of an address (see [`avatar_key`]),
+/// and so may the history, written before the list came from the API. All of
+/// it is read in the list's spelling before it is compared: compared as it
+/// came, the avatar being worn could look like one that had lapsed.
 pub(super) async fn reconcile_own_avatar(ctx: &ServiceCtx, out: &EventSink) {
     let inputs = out.with_state(|state| {
         if state.lobby.avatar_list_status != AvatarListStatus::Ready {
@@ -201,11 +240,16 @@ pub(super) async fn reconcile_own_avatar(ctx: &ServiceCtx, out: &EventSink) {
     let Some((history, current, available)) = inputs else {
         return;
     };
+    let current = listed_spelling(&available, &current);
+    let history: Vec<String> = history
+        .iter()
+        .map(|url| listed_spelling(&available, url))
+        .collect();
     match reconcile_avatar(&history, &current, &available) {
         AvatarReconciliation::Keep => {}
         AvatarReconciliation::Remember(url) => remember_own_avatar(ctx, out, &url).await,
         AvatarReconciliation::Restore(url) => {
-            let Some(sent) = select_avatar(ctx, out, Some(url.clone())) else {
+            let Some(sent) = select_avatar(ctx, out, Some(url.clone())).await else {
                 return;
             };
             remember_own_avatar(ctx, out, &sent).await;
@@ -266,6 +310,29 @@ mod tests {
             "https://content.faforever.com/faf/avatars/uef.png"
         )
         .is_none());
+    }
+
+    #[test]
+    fn an_address_is_read_in_the_spelling_of_the_list() {
+        // The lobby's `player_info` spelling of an avatar the API lists.
+        let available = [avatar(
+            "https://content.faforever.com/faf/avatars/Lightning%20Bolt.png",
+        )];
+        assert_eq!(
+            listed_spelling(
+                &available,
+                "http://content.faforever.com/faf/avatars/Lightning Bolt.png"
+            ),
+            available[0].url
+        );
+        assert_eq!(listed_spelling(&available, ""), "");
+        assert_eq!(
+            listed_spelling(
+                &available,
+                "https://content.faforever.com/faf/avatars/uef.png"
+            ),
+            "https://content.faforever.com/faf/avatars/uef.png"
+        );
     }
 
     #[test]

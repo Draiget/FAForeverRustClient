@@ -101,14 +101,6 @@ impl LobbyPort for NoLobby {
 
     fn set_player_vetoes(&self, _vetoes: Vec<PlayerVeto>) {}
 
-    fn request_avatars(&self) -> bool {
-        false
-    }
-
-    fn select_avatar(&self, _url: Option<String>) -> bool {
-        false
-    }
-
     fn restore_game_session(&self, _game_id: i32) -> bool {
         false
     }
@@ -217,8 +209,6 @@ mod tests {
         assert_eq!(lobby.matchmake(&["ladder1v1".into()], true), refused);
         assert_eq!(lobby.accept_party_invite(23), refused);
         assert!(!lobby.join(1, None));
-        assert!(!lobby.request_avatars());
-        assert!(!lobby.select_avatar(None));
         assert!(!lobby.restore_game_session(1));
     }
 

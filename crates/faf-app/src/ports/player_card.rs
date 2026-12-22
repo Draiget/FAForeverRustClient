@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use faf_domain::state::{
-    AccountLookupMatch, MatchmakerPlayerProfile, PlayerCardProfile, PlayerLeaguePlacement,
-    PlayerMapStats, PlayerSummary, RatingHistoryPage, RatingHistoryQuery,
+    AccountLookupMatch, AvailableAvatar, MatchmakerPlayerProfile, PlayerCardProfile,
+    PlayerLeaguePlacement, PlayerMapStats, PlayerSummary, RatingHistoryPage, RatingHistoryQuery,
 };
 
 use super::RequestError;
@@ -98,5 +98,28 @@ pub trait PlayerCardPort: Send + Sync {
     ) -> Result<PlayerMapStats, String> {
         let _ = limit;
         self.load_map_stats(player_id).await
+    }
+
+    /// The avatars the signed-in player `player_id` may wear: their avatar
+    /// assignments in the FAF API.
+    ///
+    /// Avatars are listed and chosen through the API, no longer over the
+    /// lobby protocol, whose avatar commands are on their way out (#861). The
+    /// Java client made the same move (`AvatarService.getAvailableAvatars`).
+    ///
+    /// Defaults to a refusal, for ports with no API behind them.
+    async fn own_avatars(&self, player_id: i32) -> Result<Vec<AvailableAvatar>, String> {
+        let _ = player_id;
+        Err("Avatars are not available here.".into())
+    }
+
+    /// Wear the avatar at `url`, one of [`Self::own_avatars`] in the spelling
+    /// it was listed with, or none for `None`.
+    ///
+    /// The API stores the choice and tells the lobby server, which sends the
+    /// new avatar to everyone in a `player_info`.
+    async fn wear_avatar(&self, player_id: i32, url: Option<&str>) -> Result<(), String> {
+        let _ = (player_id, url);
+        Err("Avatars are not available here.".into())
     }
 }

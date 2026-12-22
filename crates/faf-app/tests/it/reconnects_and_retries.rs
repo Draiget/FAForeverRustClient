@@ -182,12 +182,6 @@ impl LobbyPort for RecordingLobby {
     fn set_player_vetoes(&self, vetoes: Vec<PlayerVeto>) {
         self.inner.set_player_vetoes(vetoes)
     }
-    fn request_avatars(&self) -> bool {
-        self.inner.request_avatars()
-    }
-    fn select_avatar(&self, url: Option<String>) -> bool {
-        self.inner.select_avatar(url)
-    }
     fn restore_game_session(&self, game_id: i32) -> bool {
         self.inner.restore_game_session(game_id)
     }

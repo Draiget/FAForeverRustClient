@@ -187,9 +187,9 @@ impl SessionState {
                 }
                 effects.push(Effect::Emit(LobbyUpdate::AutoJoinChannels(social.channels)));
             }
-            ServerMessage::Avatars(avatars) => {
-                effects.push(Effect::Emit(LobbyUpdate::Avatars(avatars)))
-            }
+            // Only ever an answer to `avatar list_avatar`, which this client no
+            // longer sends: avatars are listed through the FAF API (#861).
+            ServerMessage::Avatars(_) => {}
             ServerMessage::FailedMessage {
                 reason,
                 key,

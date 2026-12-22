@@ -101,12 +101,6 @@ impl LobbyPort for ScriptedLobby {
         false
     }
     fn set_player_vetoes(&self, _vetoes: Vec<PlayerVeto>) {}
-    fn request_avatars(&self) -> bool {
-        false
-    }
-    fn select_avatar(&self, _url: Option<String>) -> bool {
-        false
-    }
     fn restore_game_session(&self, _game_id: i32) -> bool {
         true
     }

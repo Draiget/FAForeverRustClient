@@ -87,6 +87,8 @@ async fn connect_with(ctx: &ServiceCtx, out: &EventSink, only_if_armed: bool) {
                 if background.launch.is_some() => Next::Started(started),
             () = async { background.warm_up.as_mut().expect("guarded").await },
                 if background.warm_up.is_some() => Next::WarmedUp,
+            () = async { background.avatars.as_mut().expect("guarded").await },
+                if background.avatars.is_some() => Next::AvatarsLoaded,
         };
         if session.is_cancelled() {
             break;
@@ -113,6 +115,7 @@ async fn connect_with(ctx: &ServiceCtx, out: &EventSink, only_if_armed: bool) {
                 background.warm_up = None;
                 background.warm_up_called_off = None;
             }
+            Next::AvatarsLoaded => background.avatars = None,
         }
     }
     if session.is_cancelled() {
@@ -126,6 +129,7 @@ async fn connect_with(ctx: &ServiceCtx, out: &EventSink, only_if_armed: bool) {
     // for.
     background.warm_up_called_off = None;
     background.warm_up = None;
+    background.avatars = None;
     // A launch still under way when the connection ended is finished rather
     // than dropped halfway, which could leave an adapter running for a game
     // that never started. It is the order the old loop had too: the launch
@@ -157,6 +161,7 @@ enum Next {
     Update(Option<LobbyUpdate>),
     Started(Option<LaunchSession>),
     WarmedUp,
+    AvatarsLoaded,
 }
 
 /// Put the server's game connection back after the socket that held it went.

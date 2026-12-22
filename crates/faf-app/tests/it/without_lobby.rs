@@ -99,14 +99,6 @@ impl LobbyPort for Watched {
     fn set_player_vetoes(&self, _vetoes: Vec<PlayerVeto>) {
         self.sent();
     }
-    fn request_avatars(&self) -> bool {
-        self.sent();
-        NoLobby.request_avatars()
-    }
-    fn select_avatar(&self, url: Option<String>) -> bool {
-        self.sent();
-        NoLobby.select_avatar(url)
-    }
     fn restore_game_session(&self, game_id: i32) -> bool {
         self.sent();
         NoLobby.restore_game_session(game_id)

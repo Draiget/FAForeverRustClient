@@ -33,7 +33,7 @@ pub(super) async fn handle_update<'a>(
             send_party_factions(ctx, out);
             restore_player_vetoes(ctx, out);
             restore_game_session(ctx);
-            load_avatars(ctx, out);
+            background.avatars = Some(Box::pin(load_avatars(ctx, out)));
         }
         // Back to the state the first attempt starts in. Deliberately not
         // `Disconnected`, which clears every list the lobby has sent: the
@@ -277,10 +277,6 @@ pub(super) async fn handle_update<'a>(
             out.emit(SocialEvent::PlayersRemoved {
                 logins: players.into_iter().map(|player| player.login).collect(),
             });
-        }
-        LobbyUpdate::Avatars(avatars) => {
-            out.emit(LobbyEvent::AvatarsLoaded { avatars });
-            reconcile_own_avatar(ctx, out).await;
         }
         LobbyUpdate::Notice { style, text } => {
             let (kind, key, title) = match style {
