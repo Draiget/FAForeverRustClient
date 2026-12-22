@@ -1,0 +1,2 @@
+- Streamer mode no longer gives away how many games a match took through the replay button.
+- Chat members who are not connected are listed under Offline instead of Away.

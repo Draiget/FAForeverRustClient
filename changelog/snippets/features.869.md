@@ -1,0 +1,1 @@
+- Tournaments that ask for each game's map, winner and replay let you report and confirm a series game by game, and the match details list the games.
