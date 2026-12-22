@@ -111,6 +111,22 @@ impl ProcessPort for RecordingProcess {
     }
 }
 
+/// The next lobby event that is not the avatar list's result. The list comes
+/// from the API in the background since #861, so its answer, and the avatar
+/// fallback's events after it, land anywhere among the lobby's own.
+async fn next_lobby_event(events: &mut tokio::sync::broadcast::Receiver<AppEvent>) -> AppEvent {
+    loop {
+        match events.recv().await.unwrap() {
+            AppEvent::Lobby(
+                faf_domain::state::LobbyEvent::AvatarsLoaded { .. }
+                | faf_domain::state::LobbyEvent::AvatarsLoadFailed { .. },
+            ) => {}
+            event @ AppEvent::Lobby(_) => return event,
+            _ => {}
+        }
+    }
+}
+
 async fn wait_for_initial_games(events: &mut tokio::sync::broadcast::Receiver<AppEvent>) {
     loop {
         if matches!(
@@ -300,7 +316,7 @@ async fn connect_streams_game_snapshots() {
     ));
 
     // The fake sends an immediate first snapshot: no waiting on the tick.
-    match events.recv().await.unwrap() {
+    match next_lobby_event(&mut events).await {
         AppEvent::Lobby(faf_domain::state::LobbyEvent::GamesUpdated { games }) => {
             assert!(!games.is_empty(), "first snapshot should have games");
         }
@@ -644,7 +660,7 @@ async fn duplicate_connect_is_dropped_single_flight() {
         AppEvent::Lobby(faf_domain::state::LobbyEvent::AvatarsLoading)
     ));
     assert!(matches!(
-        events.recv().await.unwrap(),
+        next_lobby_event(&mut events).await,
         AppEvent::Lobby(faf_domain::state::LobbyEvent::GamesUpdated { .. })
     ));
 

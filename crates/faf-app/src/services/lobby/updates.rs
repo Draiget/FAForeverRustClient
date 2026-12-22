@@ -9,7 +9,7 @@ use crate::ports::{LobbyUpdate, ServerNoticeStyle};
 use crate::runtime::{EventSink, ServiceCtx};
 use crate::services::notifications;
 
-use super::avatars::{load_avatars, reconcile_own_avatar};
+use super::avatars::{fetch_avatars, reconcile_own_avatar};
 use super::connection::restore_game_session;
 use super::game_notifications::{notify_game_signal, GameNotificationTracker};
 use super::launch::{on_game_relay, on_launch_order, terminate_game, Background, LaunchSlot};
@@ -33,7 +33,10 @@ pub(super) async fn handle_update<'a>(
             send_party_factions(ctx, out);
             restore_player_vetoes(ctx, out);
             restore_game_session(ctx);
-            background.avatars = Some(Box::pin(load_avatars(ctx, out)));
+            // Said here, in order with the rest of login; the list itself
+            // comes from the API in the background (#861).
+            out.emit(LobbyEvent::AvatarsLoading);
+            background.avatars = Some(Box::pin(fetch_avatars(ctx, out)));
         }
         // Back to the state the first attempt starts in. Deliberately not
         // `Disconnected`, which clears every list the lobby has sent: the

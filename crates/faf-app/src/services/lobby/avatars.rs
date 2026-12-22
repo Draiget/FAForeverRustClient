@@ -21,6 +21,12 @@ use crate::services::notifications;
 /// below cannot tell a lapsed avatar from a cleared one without the list.
 pub(super) async fn load_avatars(ctx: &ServiceCtx, out: &EventSink) {
     out.emit(LobbyEvent::AvatarsLoading);
+    fetch_avatars(ctx, out).await;
+}
+
+/// [`load_avatars`] after its `AvatarsLoading`: the part login leaves to the
+/// background, having said it is loading in order with the rest of login.
+pub(super) async fn fetch_avatars(ctx: &ServiceCtx, out: &EventSink) {
     let Some(player_id) = out.with_state(|state| state.auth.player.as_ref().map(|me| me.id)) else {
         out.emit(LobbyEvent::AvatarsLoadFailed {
             reason: "Sign in to FAF before loading avatars.".into(),
