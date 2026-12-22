@@ -6406,6 +6406,14 @@ export type MatchReport = {
 	 *  alongside a score, it marks *how* a played series ended.
 	 */
 	forfeit: string | null,
+	/**
+	 *  The games, where the event reports game by game: on the player's path
+	 *  those played since the confirmed score, on the organiser's the whole
+	 *  series, which replaces what is stored. The score is then counted from
+	 *  them. `None` on an event reported as a score, where neither path
+	 *  reads them; an empty list from an organiser is a result without games.
+	 */
+	games: TourneyGame[] | null,
 };
 
 /**
@@ -7834,6 +7842,11 @@ export type PendingReport = {
 	drawReplayIds: string[],
 	/**  Unix seconds. */
 	at: number | null,
+	/**
+	 *  The games the submission adds, where the event reports game by game:
+	 *  what the other side checks before confirming.
+	 */
+	games: TourneyGame[],
 };
 
 /**
@@ -11848,6 +11861,13 @@ export type Tourney = {
 	 */
 	playerReporting: boolean,
 	/**
+	 *  Whether every game of a series is reported with its map, its winner and
+	 *  its replay, rather than the series as a score (`gameResults`, the
+	 *  service's decision 122). Set before the bracket starts and fixed after;
+	 *  the service turns it on for every new event.
+	 */
+	gameResults: boolean,
+	/**
 	 *  How entrants get in.
 	 *
 	 *  Sent with every answer and read for a concrete reason: the edit form
@@ -12991,6 +13011,30 @@ export type TourneyEvent = { type: "loading" } | { type: "loaded"; payload: {
 export type TourneyFaction = "uef" | "aeon" | "cybran" | "seraphim";
 
 /**
+ *  One game of a series, as the service stores it (`m.games`, its decision
+ *  122).
+ */
+export type TourneyGame = {
+	/**
+	 *  Which game of the series it was. A draw keeps its number: the game
+	 *  played again after it has the same one.
+	 */
+	number: number,
+	/**
+	 *  The map id, a key into the event's own map database, when one was
+	 *  given.
+	 */
+	map: string | null,
+	/**  The team that won it, or `None` for a draw. */
+	winner: string | null,
+	/**
+	 *  Its FAF replay id. Empty only for a draw nobody recorded, or one an
+	 *  organiser entered without it.
+	 */
+	replay: string,
+};
+
+/**
  *  Somebody the organiser asked to enter.
  *
  *  Only organisers see these; the server leaves the field out otherwise.
@@ -13117,6 +13161,13 @@ export type TourneyMatch = {
 	 *  stores that side's score as -1, which is shown as FF, never as a number.
 	 */
 	forfeit: string | null,
+	/**
+	 *  Every game of the series with its map, its winner and its replay, in
+	 *  the order played, where the event reports game by game
+	 *  ([`Tourney::game_results`]). Empty for a series reported as a score, or
+	 *  decided without games (a forfeit).
+	 */
+	games: TourneyGame[],
 };
 
 /**

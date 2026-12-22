@@ -137,6 +137,11 @@ pub struct Tourney {
     /// and both write bodies say so explicitly. It still matters on the way in,
     /// because a report raised on the *website* has to be answerable here.
     pub player_reporting: bool,
+    /// Whether every game of a series is reported with its map, its winner and
+    /// its replay, rather than the series as a score (`gameResults`, the
+    /// service's decision 122). Set before the bracket starts and fixed after;
+    /// the service turns it on for every new event.
+    pub game_results: bool,
     /// How entrants get in.
     ///
     /// Sent with every answer and read for a concrete reason: the edit form

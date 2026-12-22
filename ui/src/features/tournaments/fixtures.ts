@@ -34,6 +34,7 @@ export function tourney(over: Partial<Tourney> = {}): Tourney {
     teamSize: 1,
     divisions: 0,
     playerReporting: false,
+    gameResults: false,
     signupMode: "open",
     requireDiscord: false,
     maxTeams: 0,
@@ -201,6 +202,7 @@ export function match(over: Partial<TourneyMatch> = {}): TourneyMatch {
     replayIds: [],
     drawReplayIds: [],
     forfeit: null,
+    games: [],
     ...over,
   };
 }

@@ -711,6 +711,13 @@ impl TourneyMatchPort for TourneyClient {
         if let Some(forfeit) = report.forfeit.as_deref() {
             body["forfeit"] = json!(forfeit);
         }
+        // An event reported game by game: the games replace the stored ones,
+        // the service counts the score from them (it must agree with the one
+        // sent) and fills the replay lists itself, so those are not sent.
+        if let Some(games) = &report.games {
+            body["games"] = tourney::games_body(games);
+            return self.act(tournament_id, "report", body).await;
+        }
         // Only sent when there is something to store: the key's presence
         // *replaces* the stored set, so an empty list would wipe an archive an
         // organiser had already recorded elsewhere.

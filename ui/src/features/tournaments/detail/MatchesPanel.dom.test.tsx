@@ -19,7 +19,7 @@ vi.mock("../../../ipc/client");
 
 failOnConsoleError();
 
-const claimed = { score1: 1, score2: 2, byName: "Bravo", replayIds: [], drawReplayIds: [], at: null };
+const claimed = { score1: 1, score2: 2, byName: "Bravo", replayIds: [], drawReplayIds: [], at: null, games: [] };
 
 /** This account plays for Alpha, and both of Alpha's opponents have reported. */
 const running = tourney({

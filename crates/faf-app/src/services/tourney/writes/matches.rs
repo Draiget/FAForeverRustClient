@@ -174,6 +174,7 @@ mod tests {
             draw_replay_ids: vec!["".into()],
             winner: None,
             forfeit: None,
+            games: None,
         });
         assert_eq!(cleaned.replay_ids, vec!["22334455".to_string()]);
         assert!(cleaned.draw_replay_ids.is_empty());

@@ -723,6 +723,7 @@ describe("tournament rule twins match Rust", () => {
       winners: [],
       points: [],
       isFinal: false,
+      games: [],
       ...recorded.entry,
     } as TourneyMatch;
     expect({

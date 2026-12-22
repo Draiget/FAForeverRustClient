@@ -36,7 +36,7 @@ use crate::state::{
     MatchFactionVeto, MatchLink, MatchPlan, MatchReport, MatchStatus, NewsPost, Organiser,
     PendingReport, PoolAction, PoolAssignment, PoolSide, PoolStep, Prize, RatingGate, RatingKind,
     RoundMaps, Seeding, SignupMode, Stream, SwissCuts, SwissTiebreak, TeamExit, TeamRequest,
-    Tourney, TourneyCategory, TourneyDraft, TourneyFaction, TourneyInvite, TourneyMap,
+    Tourney, TourneyCategory, TourneyDraft, TourneyFaction, TourneyGame, TourneyInvite, TourneyMap,
     TourneyMatch, TourneyPhase, TourneyPlayer, TourneyStatus, TourneyTeam, TourneyViewer,
 };
 use crate::state::{BanScope, EntrantBoardRating, EntrantRatings, OwnBan, RatingCheck};
@@ -448,6 +448,7 @@ pub fn parse_tourney(document: &Value) -> Option<Tourney> {
         team_size: int(document, "teamSize").unwrap_or(1),
         divisions: int(document, "divisions").unwrap_or(0),
         player_reporting: flag_or_true(document, "playerReporting"),
+        game_results: flag(document, "gameResults"),
         signup_mode: SignupMode::from_wire(&text(document, "signupMode")),
         require_discord: flag(document, "requireDiscord"),
         max_teams: int(document, "maxTeams").unwrap_or(0).max(0),
@@ -1211,7 +1212,46 @@ fn parse_match(value: &Value) -> Option<TourneyMatch> {
         replay_ids: string_list(value, "replayIds"),
         draw_replay_ids: string_list(value, "drawReplayIds"),
         forfeit: id(value, "forfeit"),
+        games: parse_games(value.get("games")),
     })
+}
+
+/// A series' games, `{ n, map, winner, replay }` each, `winner` `null` for a
+/// draw. A game without its number is not one the table can place.
+fn parse_games(value: Option<&Value>) -> Vec<TourneyGame> {
+    value
+        .and_then(Value::as_array)
+        .map(|games| {
+            games
+                .iter()
+                .filter_map(|game| {
+                    Some(TourneyGame {
+                        number: int(game, "n")?,
+                        map: id(game, "map"),
+                        winner: id(game, "winner"),
+                        replay: id(game, "replay").unwrap_or_default(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Games as a report sends them: `winner` is a team id or `"draw"`, and the
+/// service numbers them itself.
+pub fn games_body(games: &[TourneyGame]) -> Value {
+    Value::Array(
+        games
+            .iter()
+            .map(|game| {
+                json!({
+                    "map": game.map,
+                    "winner": game.winner.as_deref().unwrap_or("draw"),
+                    "replay": game.replay,
+                })
+            })
+            .collect(),
+    )
 }
 
 /// A score awaiting the other side's agreement.
@@ -1228,6 +1268,7 @@ fn parse_pending_report(value: Option<&Value>) -> Option<PendingReport> {
         replay_ids: string_list(pending, "replayIds"),
         draw_replay_ids: string_list(pending, "drawReplayIds"),
         at: moment(pending, "at"),
+        games: parse_games(pending.get("games")),
     })
 }
 
@@ -2563,7 +2604,13 @@ pub fn faction_veto_config_body(config: &FactionVetoConfig) -> Value {
 /// and the replays of drawn games. No winner and no forfeit, which are the
 /// organiser's through `report`. `replayIds` is always sent, because the
 /// handler counts it against the new games and an absent key counts as none.
+///
+/// On an event reported game by game the games are the whole body: the
+/// service counts the score from them and fills the replay lists itself.
 pub fn submit_report_body(report: &MatchReport) -> Value {
+    if let Some(games) = &report.games {
+        return json!({ "matchId": report.match_id, "games": games_body(games) });
+    }
     let mut body = json!({
         "matchId": report.match_id,
         "score1": report.score1,
@@ -4876,6 +4923,7 @@ See the [rules](https://x.invalid/r)."
             draw_replay_ids: Vec::new(),
             winner: Some("t1".into()),
             forfeit: Some("t2".into()),
+            games: None,
         });
         assert_eq!(body["matchId"], "m1");
         assert_eq!(body["score1"], 2);

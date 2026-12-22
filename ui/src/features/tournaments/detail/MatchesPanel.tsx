@@ -32,6 +32,7 @@ import { matchPoolKey, poolForMatch } from "../bracket/poolPresentation";
 import { BYE, neverPlayed } from "../bracket/bracketPresentation";
 import { playersLabel, useTourneyDisplay } from "../display";
 import { askConfirm } from "../tourneyDialogs";
+import { GamesTable } from "../bracket/GameRows";
 
 /** The series lengths the service accepts. */
 const BEST_OF = [1, 3, 5, 7];
@@ -357,6 +358,22 @@ function MatchDetails({
         <MatchPoolPicker event={event} entry={entry} onAssign={props.onAssignPool} />
       )}
       <MatchSlotEditor event={event} entry={entry} onAdmin={props.onAdmin} />
+      {/* Each game's winner is the result, so the table waits for the
+          result to be shown (#866). */}
+      {!masked && entry.games.length > 0 && (
+        <GamesTable event={event} games={entry.games} onWatch={(uid) => props.matches.watchReplay(uid)} />
+      )}
+      {entry.pendingReport !== null && entry.pendingReport.games.length > 0 && (
+        <div className="tournament-field">
+          <span className="muted">
+            {t("tournaments.games.pending", {
+              who: entry.pendingReport.byName || entry.pendingReport.byTeam,
+              score: `${entry.pendingReport.score1}–${entry.pendingReport.score2}`,
+            })}
+          </span>
+          <GamesTable event={event} games={entry.pendingReport.games} onWatch={(uid) => props.matches.watchReplay(uid)} />
+        </div>
+      )}
       {/* The replays stay in streamer mode: what a caster opens to show the
           game, and silent about the result until played. */}
       {replays(entry.replayIds, "tournaments.matches.replays")}

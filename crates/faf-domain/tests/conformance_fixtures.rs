@@ -929,6 +929,7 @@ fn tourney_match(
         replay_ids: Vec::new(),
         draw_replay_ids: Vec::new(),
         forfeit: None,
+        games: Vec::new(),
     }
 }
 
@@ -3074,6 +3075,7 @@ fn tourney_report_cases() -> Vec<TourneyReportCase> {
             replay_ids: Vec::new(),
             draw_replay_ids: Vec::new(),
             forfeit: None,
+            games: Vec::new(),
         };
     let ids = |count: usize| -> Vec<String> {
         (0..count).map(|index| format!("replay-{index}")).collect()
@@ -3184,6 +3186,7 @@ fn tourney_report_cases() -> Vec<TourneyReportCase> {
                 draw_replay_ids: Vec::new(),
                 winner: None,
                 forfeit: None,
+                games: None,
             };
             TourneyReportCase {
                 name: name.to_string(),

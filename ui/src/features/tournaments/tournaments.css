@@ -10242,3 +10242,70 @@
   font-size: 12px;
   white-space: pre-line;
 }
+
+/* -- Games of a series (#866) --------------------------------------------------
+   An event that reports game by game: one row per game in the report dialogs,
+   number, map, the winner as three buttons and the replay, and the same games
+   as a plain table in the match details. */
+
+.tournament-games-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tournament-games-row {
+  display: grid;
+  grid-template-columns: minmax(80px, auto) minmax(140px, 1fr) auto minmax(110px, 140px);
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.tournament-games-number {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tournament-games-map {
+  min-width: 0;
+}
+
+.tournament-games-winner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tournament-games-replay {
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.tournament-games-score {
+  margin: 0;
+  font-weight: 600;
+}
+
+.tournament-games-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tournament-games-table th,
+.tournament-games-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.tournament-games-table th {
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.tournament-games-table tr.is-draw td {
+  color: var(--color-muted);
+}

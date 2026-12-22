@@ -5,12 +5,18 @@
 // replay id, one field each. Nothing counts until the opponent or an organiser
 // accepts it, and submitting again replaces a submission nobody has answered.
 // Winner and forfeit are the organiser's, through `MatchReportDialog`.
+//
+// An event that reports game by game (#866) takes the games instead: each with
+// its map, who won it or a draw, and its replay, and the score is counted from
+// them. One game or the whole series at once, confirmed together.
 
 import { useState } from "react";
 import { Button } from "../../../design-system/Button";
 import { Modal } from "../../../design-system/Modal";
 import { NumberInput } from "../../../design-system/NumberInput";
 import type { MatchReport, Tourney, TourneyMatch } from "../../../ipc/bindings";
+import { GameRowsEditor, GamesTable } from "./GameRows";
+import { confirmedStart, gameMapChoices, gameProblem, gamesOf, nextRow, type GameRow } from "./gameReport";
 import { useTranslation } from "../../../i18n/useTranslation";
 import {
   cleanReplayField,
@@ -26,7 +32,81 @@ interface ScoreSubmitDialogProps {
   onClose: () => void;
 }
 
-export function ScoreSubmitDialog({ event, entry, busy, onSubmit, onClose }: ScoreSubmitDialogProps) {
+export function ScoreSubmitDialog(props: ScoreSubmitDialogProps) {
+  return props.event.gameResults ? <GamesSubmitDialog {...props} /> : <ScoreOnlyDialog {...props} />;
+}
+
+/** The games played since the confirmed score, for the other side to confirm. */
+function GamesSubmitDialog({ event, entry, busy, onSubmit, onClose }: ScoreSubmitDialogProps) {
+  const { t } = useTranslation();
+  const start = confirmedStart(entry);
+  const [rows, setRows] = useState<GameRow[]>(() => [nextRow(event, entry, start, [])]);
+  const problem = gameProblem(entry, start, rows, { mapsOffered: gameMapChoices(event, entry).length > 0, strict: true });
+  const mine = event.viewer.memberTeamId;
+  const ownPending = entry.pendingReport !== null && entry.pendingReport.byTeam === mine;
+
+  return (
+    <Modal onClose={onClose} className="tournament-form" ariaLabel={t("tournaments.submit.gamesTitle")}>
+      <h3>{t("tournaments.submit.gamesTitle")}</h3>
+      <p className="muted">{t("tournaments.report.bestOfGames", { count: entry.bestOf })}</p>
+      <p className="muted">
+        {t("tournaments.submit.confirmed", { score: `${start.score1}–${start.score2}` })}{" "}
+        {t("tournaments.games.submitIntro")}
+      </p>
+      {ownPending && entry.pendingReport !== null && (
+        <p className="tournament-report-pending">
+          {t("tournaments.submit.yoursPending", {
+            score: `${entry.pendingReport.score1}–${entry.pendingReport.score2}`,
+          })}
+        </p>
+      )}
+      {entry.games.length > 0 && (
+        <div className="tournament-field">
+          <span className="muted">{t("tournaments.games.confirmed")}</span>
+          <GamesTable event={event} games={entry.games} />
+        </div>
+      )}
+      <GameRowsEditor
+        event={event}
+        entry={entry}
+        start={start}
+        rows={rows}
+        onChange={setRows}
+        minimum={1}
+        lenient={false}
+        problem={problem}
+      />
+      <div className="tournament-form-actions">
+        <Button onClick={onClose} disabled={busy}>
+          {t("common.cancel")}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={busy || rows.length === 0 || problem !== null}
+          onClick={() => {
+            const games = gamesOf(entry, start, rows);
+            const wins = (teamId: string | null) => games.filter((game) => game.winner !== null && game.winner === teamId).length;
+            onSubmit({
+              matchId: entry.id,
+              score1: start.score1 + wins(entry.team1),
+              score2: start.score2 + wins(entry.team2),
+              replayIds: [],
+              drawReplayIds: [],
+              winner: null,
+              forfeit: null,
+              games,
+            });
+          }}
+        >
+          {t(busy ? "tournaments.match.reporting" : "tournaments.submit.go")}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** The series as a running score, for an event reported that way. */
+function ScoreOnlyDialog({ event, entry, busy, onSubmit, onClose }: ScoreSubmitDialogProps) {
   const { t } = useTranslation();
   const needed = Math.ceil(entry.bestOf / 2);
   const current1 = entry.score1 ?? (entry.handicap > 0 ? 1 : 0);
@@ -158,6 +238,7 @@ export function ScoreSubmitDialog({ event, entry, busy, onSubmit, onClose }: Sco
               drawReplayIds: drawn ? replayIdsOf(drawReplays).slice(0, 10) : [],
               winner: null,
               forfeit: null,
+              games: null,
             })
           }
         >

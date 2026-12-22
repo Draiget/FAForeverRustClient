@@ -7,6 +7,10 @@
 //
 // The score is a running total, not this game's result: a Bo3 at 1-1 is
 // reported as 2-1, and the server counts the difference.
+//
+// An event that reports game by game (#866) takes the whole series' games
+// instead, which replace the stored ones, and the score is counted from them.
+// No games at all is a result without games: a forfeit, or a decision.
 
 import { useState } from "react";
 import { Button } from "../../../design-system/Button";
@@ -15,6 +19,8 @@ import type { MatchReport, Tourney, TourneyMatch } from "../../../ipc/bindings";
 import { useTranslation } from "../../../i18n/useTranslation";
 import { cleanReplayField, isSubmittable, replayIdsOf } from "../../../shared/rules/tourneyRules";
 import { NumberInput } from "../../../design-system/NumberInput";
+import { GameRowsEditor, GamesTable } from "./GameRows";
+import { gameProblem, gamesOf, rowsOf, seriesStart, tally, type GameRow } from "./gameReport";
 
 interface MatchReportDialogProps {
   event: Tourney;
@@ -46,11 +52,24 @@ export function MatchReportDialog({
   const [drawReplays, setDrawReplays] = useState(entry.drawReplayIds.join(", "));
   const pending = entry.pendingReport;
 
+  const byGames = event.gameResults;
+  const start = seriesStart(entry);
+  const [rows, setRows] = useState<GameRow[]>(() => rowsOf(entry, entry.games));
+  const problem = byGames ? gameProblem(entry, start, rows, { mapsOffered: false, strict: false }) : null;
+  const counted = tally(entry, start, rows);
+  // A series stored as a score before it was reported game by game.
+  const scoreWithoutGames =
+    byGames && entry.games.length === 0 && ((entry.score1 ?? 0) > start.score1 || (entry.score2 ?? 0) > 0);
+
   const needed = Math.ceil(entry.bestOf / 2);
   // The shorthand: a forfeit alone, no score. The server awards the win to the
   // other side and records the forfeiting team at -1.
   const bareForfeit = forfeit !== null && winner === null && score1 === 0 && score2 === 0;
-  const ready = bareForfeit || isSubmittable(entry, score1, score2, winner);
+  const gamesBareForfeit = byGames && rows.length === 0 && forfeit !== null && winner === null;
+  const ready = byGames
+    ? problem === null &&
+      (gamesBareForfeit || ((rows.length > 0 || winner !== null) && isSubmittable(entry, counted.score1, counted.score2, winner)))
+    : bareForfeit || isSubmittable(entry, score1, score2, winner);
 
   const teamName = (teamId: string | null): string => {
     const team = event.teams.find((candidate) => candidate.id === teamId);
@@ -88,13 +107,41 @@ export function MatchReportDialog({
           <Button disabled={busy} onClick={() => onAnswer(false)}>
             {t("tournaments.report.rejectPending")}
           </Button>
+          {pending.games.length > 0 && <GamesTable event={event} games={pending.games} />}
         </div>
       )}
 
-      <div className="tournament-score-row">
-        {scoreBox(entry.team1, score1, setScore1)}
-        {scoreBox(entry.team2, score2, setScore2)}
-      </div>
+      {byGames ? (
+        <>
+          <p className="muted">{t("tournaments.games.reportIntro")}</p>
+          {scoreWithoutGames && (
+            <p className="muted">
+              {t("tournaments.games.noGamesYet", { score: `${entry.score1 ?? 0}–${entry.score2 ?? 0}` })}
+            </p>
+          )}
+          <GameRowsEditor
+            event={event}
+            entry={entry}
+            start={start}
+            rows={rows}
+            onChange={(next) => {
+              setRows(next);
+              // Games that decide the series take the declared winner with them.
+              const decided = tally(entry, start, next);
+              const won = decided.score1 >= needed ? entry.team1 : decided.score2 >= needed ? entry.team2 : null;
+              if (won !== null && winner !== null && winner !== won) setWinner(won);
+            }}
+            minimum={0}
+            lenient
+            problem={problem}
+          />
+        </>
+      ) : (
+        <div className="tournament-score-row">
+          {scoreBox(entry.team1, score1, setScore1)}
+          {scoreBox(entry.team2, score2, setScore2)}
+        </div>
+      )}
 
       {/* A no-show is the commonest reason a bracket stalls, and it needs no
           score: naming the absent side is the whole report. */}
@@ -112,7 +159,7 @@ export function MatchReportDialog({
             </Button>
           ))}
         </div>
-        {bareForfeit && (
+        {(byGames ? gamesBareForfeit : bareForfeit) && (
           <small className="muted">{t("tournaments.report.forfeitHint")}</small>
         )}
       </fieldset>
@@ -137,6 +184,8 @@ export function MatchReportDialog({
         <small className="muted">{t("tournaments.report.winnerHint")}</small>
       </fieldset>
 
+      {!byGames && (
+      <>
       <label className="tournament-field">
         <span>{t("tournaments.report.replayIds")}</span>
         <input
@@ -161,6 +210,8 @@ export function MatchReportDialog({
         />
         <small className="muted">{t("tournaments.report.drawReplayIdsHint")}</small>
       </label>
+      </>
+      )}
 
       <div className="tournament-form-actions">
         <Button onClick={onClose} disabled={busy}>
@@ -170,15 +221,31 @@ export function MatchReportDialog({
           variant="primary"
           disabled={busy || !ready}
           onClick={() =>
-            onSubmit({
-              matchId: entry.id,
-              score1,
-              score2,
-              replayIds: replayIdsOf(replays),
-              drawReplayIds: replayIdsOf(drawReplays),
-              winner,
-              forfeit,
-            })
+            onSubmit(
+              byGames
+                ? {
+                    matchId: entry.id,
+                    // A forfeit with no games is sent with no score, which is
+                    // how the service tells the shorthand apart.
+                    score1: gamesBareForfeit ? 0 : counted.score1,
+                    score2: gamesBareForfeit ? 0 : counted.score2,
+                    replayIds: [],
+                    drawReplayIds: [],
+                    winner,
+                    forfeit,
+                    games: gamesOf(entry, start, rows),
+                  }
+                : {
+                    matchId: entry.id,
+                    score1,
+                    score2,
+                    replayIds: replayIdsOf(replays),
+                    drawReplayIds: replayIdsOf(drawReplays),
+                    winner,
+                    forfeit,
+                    games: null,
+                  },
+            )
           }
         >
           {t(busy ? "tournaments.match.reporting" : "tournaments.match.submit")}

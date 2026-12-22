@@ -615,6 +615,29 @@ pub struct TourneyMatch {
     /// The team that forfeited, when the series ended that way. A walkover
     /// stores that side's score as -1, which is shown as FF, never as a number.
     pub forfeit: Option<String>,
+    /// Every game of the series with its map, its winner and its replay, in
+    /// the order played, where the event reports game by game
+    /// ([`Tourney::game_results`]). Empty for a series reported as a score, or
+    /// decided without games (a forfeit).
+    pub games: Vec<TourneyGame>,
+}
+
+/// One game of a series, as the service stores it (`m.games`, its decision
+/// 122).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TourneyGame {
+    /// Which game of the series it was. A draw keeps its number: the game
+    /// played again after it has the same one.
+    pub number: i32,
+    /// The map id, a key into the event's own map database, when one was
+    /// given.
+    pub map: Option<String>,
+    /// The team that won it, or `None` for a draw.
+    pub winner: Option<String>,
+    /// Its FAF replay id. Empty only for a draw nobody recorded, or one an
+    /// organiser entered without it.
+    pub replay: String,
 }
 
 impl TourneyMatch {
@@ -699,6 +722,9 @@ pub struct PendingReport {
     pub draw_replay_ids: Vec<String>,
     /// Unix seconds.
     pub at: Option<u32>,
+    /// The games the submission adds, where the event reports game by game:
+    /// what the other side checks before confirming.
+    pub games: Vec<TourneyGame>,
 }
 
 /// Team size and shape.
@@ -870,6 +896,12 @@ pub struct MatchReport {
     /// side is awarded the win and the forfeiting team is recorded at -1. Given
     /// alongside a score, it marks *how* a played series ended.
     pub forfeit: Option<String>,
+    /// The games, where the event reports game by game: on the player's path
+    /// those played since the confirmed score, on the organiser's the whole
+    /// series, which replaces what is stored. The score is then counted from
+    /// them. `None` on an event reported as a score, where neither path
+    /// reads them; an empty list from an organiser is a result without games.
+    pub games: Option<Vec<TourneyGame>>,
 }
 
 impl MatchReport {

@@ -194,9 +194,9 @@ pub use tourney::{
     PoolAssignment, PoolDraft, PoolRejection, PoolSide, PoolStep, RatingGate, RatingKind,
     SeedOrder, Seeding, SignupMode, Standing, StandingOutcome, StandingsKind, TeamExit,
     TeamRequest, Tourney, TourneyAction, TourneyActionFailure, TourneyCategory, TourneyCommand,
-    TourneyDraft, TourneyEvent, TourneyInvite, TourneyLoadStatus, TourneyMap, TourneyMatch,
-    TourneyPhase, TourneyPlayer, TourneyRead, TourneyState, TourneyStatus, TourneyTeam,
-    TourneyViewer, TourneyWrite,
+    TourneyDraft, TourneyEvent, TourneyGame, TourneyInvite, TourneyLoadStatus, TourneyMap,
+    TourneyMatch, TourneyPhase, TourneyPlayer, TourneyRead, TourneyState, TourneyStatus,
+    TourneyTeam, TourneyViewer, TourneyWrite,
 };
 pub use tourney::{
     AccessKind, AccessRequest, AccessStatus, AdminArticle, ArchivedTourney, ConsoleRole,
