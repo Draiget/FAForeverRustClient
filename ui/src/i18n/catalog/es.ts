@@ -375,6 +375,8 @@ export const es: Partial<Record<MessageKey, Message>> = {
   "notifications.msg.vaultMoved.title": "Mapas y mods movidos",
   "notifications.msg.vaultMoved.body": "Tus mapas y mods están ahora en {path}, donde el juego puede leerlos.",
   "notifications.msg.vaultMoveFailed.title": "No se movieron los mapas y mods",
+  "notifications.msg.clientAsGame.title": "Ese es el cliente de FAF, no el juego",
+  "notifications.msg.clientAsGame.body": "{path} es este cliente. El juego es ForgedAlliance.exe en FAForever\\bin, que el cliente descarga la primera vez que juegas.",
   "vaultLocation.title": "El juego no puede leer bien tus mapas y mods",
   "vaultLocation.syncFolder": "Están en OneDrive u otra carpeta sincronizada: {path}. El servicio de sincronización bloquea los archivos mientras los sincroniza y guarda algunos solo en la nube, así que faltan mapas y mods en el juego.",
   "vaultLocation.nonAscii": "Su carpeta tiene caracteres que Forged Alliance no puede leer: {path}. El juego solo abre rutas escritas con letras latinas simples.",

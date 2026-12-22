@@ -146,6 +146,11 @@ impl ProcessPort for RecordingProcess {
         path.contains("/steamapps/common/")
     }
 
+    /// The real port compares against the running executable.
+    fn is_this_client(&self, path: &str) -> bool {
+        path.ends_with("/FAForever Client.exe")
+    }
+
     /// Same derivation as the real process port: `replaydata/bin` beside the
     /// live install's `bin`.
     fn replay_path_beside_game(&self, game_path: &str) -> Option<String> {
@@ -391,6 +396,58 @@ async fn picking_the_original_game_remembers_it_for_the_updater() {
             .map(|paths| paths.original_game_dir.clone()),
         Some(ORIGINAL.to_string()),
         "and handed to the updater now, not at the next start"
+    );
+}
+
+/// Picking the client itself as the game started a second client that opened
+/// the game's replay address as a file and exited (#860): refused, with the
+/// reason, and the old path kept.
+#[tokio::test]
+async fn picking_the_client_itself_as_the_game_is_refused() {
+    const MANAGED: &str = "C:/ProgramData/FAForever/bin/ForgedAlliance.exe";
+    const CLIENT: &str = "C:/Program Files/FAForever Client/FAForever Client.exe";
+    let saved = Arc::new(Mutex::new(Vec::new()));
+    let ports = Ports {
+        settings: Arc::new(RecordingSettings {
+            loaded: SettingsState {
+                game_path: MANAGED.into(),
+                ..SettingsState::default()
+            },
+            saved: saved.clone(),
+        }),
+        process: Arc::new(RecordingProcess::default()),
+        ..fake_ports()
+    };
+    let app = support::start(ports);
+    app.dispatch_and_wait(SettingsCommand::Load.into())
+        .await
+        .unwrap();
+    let before = app.snapshot().settings.game_path;
+    let announced = app.snapshot().notifications.items.len();
+
+    app.dispatch_and_wait(
+        SettingsCommand::SetGamePath {
+            path: CLIENT.into(),
+        }
+        .into(),
+    )
+    .await
+    .unwrap();
+
+    let snapshot = app.snapshot();
+    assert_eq!(snapshot.settings.game_path, before, "the old path stays");
+    assert!(
+        saved
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|saved| saved.game_path != CLIENT),
+        "never saved"
+    );
+    assert_eq!(
+        snapshot.notifications.items.len(),
+        announced + 1,
+        "and the player is told why"
     );
 }
 

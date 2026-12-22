@@ -4123,6 +4123,8 @@ export const en = {
   "notifications.msg.vaultMoved.title": "Maps and mods moved",
   "notifications.msg.vaultMoved.body": "Your maps and mods are now in {path}, where the game can read them.",
   "notifications.msg.vaultMoveFailed.title": "Maps and mods were not moved",
+  "notifications.msg.clientAsGame.title": "That is the FAF client, not the game",
+  "notifications.msg.clientAsGame.body": "{path} is this client. The game is the ForgedAlliance.exe under FAForever\\bin, which the client downloads the first time you play.",
   "vaultLocation.title": "The game cannot read your maps and mods reliably",
   "vaultLocation.syncFolder": "They are in a OneDrive or other synced folder: {path}. The sync service locks files while it syncs them and keeps some only in the cloud, so maps and mods go missing in game.",
   "vaultLocation.nonAscii": "Their folder has characters Forged Alliance cannot read: {path}. The game only opens paths written in plain Latin letters.",

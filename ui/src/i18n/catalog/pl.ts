@@ -377,6 +377,8 @@ export const pl: Partial<Record<MessageKey, Message>> = {
   "notifications.msg.vaultMoved.title": "Mapy i mody przeniesione",
   "notifications.msg.vaultMoved.body": "Twoje mapy i mody są teraz w {path}, gdzie gra może je odczytać.",
   "notifications.msg.vaultMoveFailed.title": "Mapy i mody nie zostały przeniesione",
+  "notifications.msg.clientAsGame.title": "To jest klient FAF, a nie gra",
+  "notifications.msg.clientAsGame.body": "{path} to ten klient. Gra to ForgedAlliance.exe w FAForever\\bin, którą klient pobiera przy pierwszej grze.",
   "vaultLocation.title": "Gra nie może niezawodnie odczytać twoich map i modów",
   "vaultLocation.syncFolder": "Są w OneDrive lub innym synchronizowanym folderze: {path}. Usługa synchronizacji blokuje pliki podczas synchronizacji, a niektóre trzyma tylko w chmurze, więc w grze brakuje map i modów.",
   "vaultLocation.nonAscii": "Ich folder zawiera znaki, których Forged Alliance nie potrafi odczytać: {path}. Gra otwiera tylko ścieżki zapisane zwykłymi literami łacińskimi.",

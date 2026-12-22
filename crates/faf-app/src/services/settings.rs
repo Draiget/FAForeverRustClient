@@ -259,12 +259,18 @@ pub async fn handle(cmd: SettingsCommand, ctx: &ServiceCtx, out: &EventSink) {
             persist(ctx, out).await;
         }
         SettingsCommand::SetGamePath { path } => {
+            if refuse_client_pick(&path, ctx, out) {
+                return;
+            }
             let path = redirect_retail_pick(&path, ctx, out, false);
             out.emit(SettingsEvent::GamePathChanged { path });
             persist(ctx, out).await;
             sync_installs(ctx, out);
         }
         SettingsCommand::SetReplayGamePath { path } => {
+            if refuse_client_pick(&path, ctx, out) {
+                return;
+            }
             let path = redirect_retail_pick(&path, ctx, out, true);
             let path = redirect_live_install_pick(&path, ctx, out);
             out.emit(SettingsEvent::ReplayGamePathChanged { path });
@@ -1043,6 +1049,29 @@ async fn refresh_content_after_path_change(ctx: &ServiceCtx, out: &EventSink) {
 ///
 /// A path that is already a managed install, or empty, is returned untouched:
 /// this only fires on the retail game.
+/// This client's own executable picked as the game (#860): refused with the
+/// reason, and the setting left as it was. Started as the game, it is a second
+/// client that hands the game's arguments to this one and exits.
+fn refuse_client_pick(path: &str, ctx: &ServiceCtx, out: &EventSink) -> bool {
+    if !ctx.ports.process.is_this_client(path) {
+        return false;
+    }
+    notifications::add_required_text(
+        out,
+        NotificationKind::Error,
+        notifications::Text::new("notifications.msg.clientAsGame").with("path", path),
+        "That is the FAF client, not the game",
+        format!(
+            "{path} is this client. The game is the ForgedAlliance.exe under FAForever\\bin, \
+             which the client downloads the first time you play."
+        ),
+        Some(NotificationAction::OpenSettings {
+            section: Some("paths".to_string()),
+        }),
+    );
+    true
+}
+
 fn redirect_retail_pick(path: &str, ctx: &ServiceCtx, out: &EventSink, replay: bool) -> String {
     if !ctx.ports.process.is_original_game_install(path) {
         return path.to_string();

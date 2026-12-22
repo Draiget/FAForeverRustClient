@@ -55,10 +55,15 @@ async fn settings_read(
 ///
 /// `argv[0]` is the executable and is skipped. The backend refuses a path whose
 /// extension it does not recognise anyway; this only decides whether to ask.
+///
+/// An address is not a file: a client started as the game (#860) gets the
+/// game's `/savereplay gpgnet://…/<name>.SCFAreplay`, which is the recorder
+/// this client listens on, not a replay to open.
 pub(crate) fn replay_argument(argv: &[String]) -> Option<&str> {
     argv.iter().skip(1).map(String::as_str).find(|argument| {
         let lowered = argument.to_ascii_lowercase();
-        lowered.ends_with(".fafreplay") || lowered.ends_with(".scfareplay")
+        !lowered.contains("://")
+            && (lowered.ends_with(".fafreplay") || lowered.ends_with(".scfareplay"))
     })
 }
 

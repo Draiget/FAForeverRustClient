@@ -383,6 +383,8 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   "notifications.msg.vaultMoved.title": "Карты и моды перемещены",
   "notifications.msg.vaultMoved.body": "Ваши карты и моды теперь в {path}, где игра может их прочитать.",
   "notifications.msg.vaultMoveFailed.title": "Карты и моды не перемещены",
+  "notifications.msg.clientAsGame.title": "Это клиент FAF, а не игра",
+  "notifications.msg.clientAsGame.body": "{path} является этим клиентом. Игра находится в FAForever\\bin: это ForgedAlliance.exe, которую клиент скачивает при первом запуске игры.",
   "vaultLocation.title": "Игра не может надёжно прочитать ваши карты и моды",
   "vaultLocation.syncFolder": "Они находятся в OneDrive или другой синхронизируемой папке: {path}. Служба синхронизации блокирует файлы во время синхронизации и хранит часть из них только в облаке, поэтому в игре пропадают карты и моды.",
   "vaultLocation.nonAscii": "В пути к их папке есть символы, которые Forged Alliance не может прочитать: {path}. Игра открывает только пути из простых латинских букв.",

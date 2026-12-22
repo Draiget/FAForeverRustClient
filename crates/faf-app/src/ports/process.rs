@@ -395,6 +395,13 @@ pub trait ProcessPort: Send + Sync {
         false
     }
 
+    /// Whether `path` is this client's own executable. Started as the game it
+    /// is a second client: it hands the game's arguments to this one and exits
+    /// at once, so the game never starts (#860).
+    fn is_this_client(&self, _path: &str) -> bool {
+        false
+    }
+
     /// The replay install belonging to the live install at `game_path`: the
     /// `replaydata` directory beside its `bin`.
     ///
