@@ -533,7 +533,7 @@ function MatchRow({
       {hasActions && (
         <span className="tournament-swiss-actions">
           {onWatchReplay !== undefined && replays.length > 0 && (
-            <ReplayMenu ids={replays} onWatch={onWatchReplay} />
+            <ReplayMenu ids={replays} onWatch={onWatchReplay} hideCount={display.streamer} />
           )}
           {!masked && (
             <MatchActions

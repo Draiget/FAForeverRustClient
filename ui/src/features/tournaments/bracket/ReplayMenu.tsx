@@ -4,6 +4,11 @@
 // short list of the games: a row of seven numbered links was what crowded the
 // card's foot, and each of them was a guess at which game was which.
 //
+// In streamer mode the button carries no count and looks the same for one
+// game as for several: how many games a series took gives away how it went
+// (#864). The list it opens still names each game, which is what a caster
+// opens it for.
+//
 // The list is drawn into the document body at the button's position rather
 // than inside the card: the card clips its content and the bracket box
 // scrolls sideways, and either would cut a list off.
@@ -19,6 +24,8 @@ interface ReplayMenuProps {
   /** The replay ids in game order, as the service keeps them. */
   ids: string[];
   onWatch: (uid: number) => void;
+  /** Streamer mode: say nothing about how many games there were. */
+  hideCount?: boolean;
 }
 
 /** A replay id as the number the vault knows it by, or null. */
@@ -27,7 +34,7 @@ function uidOf(id: string): number | null {
   return Number.isSafeInteger(uid) && uid > 0 ? uid : null;
 }
 
-export function ReplayMenu({ ids, onWatch }: ReplayMenuProps) {
+export function ReplayMenu({ ids, onWatch, hideCount = false }: ReplayMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
@@ -73,7 +80,7 @@ export function ReplayMenu({ ids, onWatch }: ReplayMenuProps) {
 
   if (games.length === 0) return null;
 
-  if (games.length === 1) {
+  if (games.length === 1 && !hideCount) {
     const only = games[0];
     return (
       <button
@@ -101,7 +108,7 @@ export function ReplayMenu({ ids, onWatch }: ReplayMenuProps) {
         onClick={() => setOpen((held) => !held)}
       >
         <Icon name="play" size={11} />
-        <span className="mono">{games.length}</span>
+        {!hideCount && <span className="mono">{games.length}</span>}
       </button>
       {open &&
         at !== null &&

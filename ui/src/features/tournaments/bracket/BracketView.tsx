@@ -959,7 +959,7 @@ function MatchCard({
               caster opens to show the game, and it says nothing about the
               result until it is played. */}
           {onWatchReplay !== undefined && replays.length > 0 && (
-            <ReplayMenu ids={replays} onWatch={onWatchReplay} />
+            <ReplayMenu ids={replays} onWatch={onWatchReplay} hideCount={display.streamer} />
           )}
           {display.streamer && matchupHidden && (
             <button
