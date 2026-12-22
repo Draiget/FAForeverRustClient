@@ -1,0 +1,3 @@
+- Choosing the FAF client itself as the game is refused with an explanation, instead of every hosted game closing at once.
+- With the borderless window option on, a minimized or fullscreen game no longer jumps back to the front.
+- Android: signing in opens the browser by itself, and a failed sign-in can show the exact error with a tap.
