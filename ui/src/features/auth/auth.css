@@ -62,7 +62,7 @@
   line-height: 1.45;
 }
 
-/* The reason as it was sent, behind a tap: a phone has no hover (#856). */
+/* The reason as it was sent, behind a tap: a phone has no hover (issue 856). */
 .login-error-detail {
   margin-top: 6px;
   color: var(--color-muted);
