@@ -456,7 +456,7 @@ impl ReplayVault {
                     .map_err(|_| {
                         format!("could not download replay {uid}: redirect location is invalid")
                     })?;
-                url = url.join(location).map_err(|_| {
+                url = crate::infra::http::redirect_target(&url, location).map_err(|_| {
                     format!("could not download replay {uid}: redirect location is invalid")
                 })?;
                 continue;
@@ -1502,6 +1502,33 @@ Content-Length: {}
                 "expected {rejected} to be rejected"
             );
         }
+    }
+
+    /// The whole chain FAF's servers send a replay download through, each hop
+    /// named by its usual address.
+    #[tokio::test]
+    async fn a_regional_replay_download_follows_the_chain_of_usual_names() {
+        use crate::infra::game_updater::test_support::FakeServer;
+        use crate::infra::region::{test_region, Region};
+
+        const API: &str = "/game/27457062/replay";
+        const CONTENT: &str = "/replays/0/27/45/70/27457062.fafreplay";
+        let _region = test_region::enter(Region::Russia);
+        let (server, http) = FakeServer::start_regional(
+            vec![(CONTENT.into(), b"replay".to_vec())],
+            vec![("/27457062", "api", API), (API, "content", CONTENT)],
+        )
+        .await;
+        let mut config = replay_config();
+        config.vault_host = server.regional("replay", "");
+        config.api_base = server.regional("api", "");
+        config.content_base = server.regional("content", "");
+        let mut client = ReplayVault::new(&config, TokenStore::new(), ReplayLibrary::shared());
+        client.download_http = http;
+
+        let bytes = client.fetch_vault_replay(27_457_062, &|_, _| {}).await;
+        assert_eq!(bytes.as_deref(), Ok(b"replay".as_slice()));
+        assert_eq!(server.requests(), ["/27457062", API, CONTENT]);
     }
 
     #[test]

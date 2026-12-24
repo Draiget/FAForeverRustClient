@@ -46,7 +46,7 @@ mod maps;
 mod rebuilt_engine;
 mod replay_version;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 mod update;
 
 pub use cache::{

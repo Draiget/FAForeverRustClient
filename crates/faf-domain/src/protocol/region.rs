@@ -62,6 +62,20 @@ pub enum Region {
     Russia,
 }
 
+/// Where the host of a URL, or of a bare `host[:port]`, sits in `address`.
+fn host_range(address: &str) -> std::ops::Range<usize> {
+    let start = address.find("://").map_or(0, |scheme| scheme + 3);
+    let end = address[start..]
+        .find(['/', '?', '#', ':'])
+        .map_or(address.len(), |offset| start + offset);
+    start..end
+}
+
+/// The host of a URL, or of a bare `host[:port]`.
+pub fn host(address: &str) -> &str {
+    &address[host_range(address)]
+}
+
 impl Region {
     /// The region a setting or `FAF_REGION` names. `None` for a value that
     /// names neither, so the caller can say so instead of guessing.
@@ -84,10 +98,7 @@ impl Region {
         if self == Self::Default {
             return Cow::Borrowed(address);
         }
-        let start = address.find("://").map_or(0, |scheme| scheme + 3);
-        let end = address[start..]
-            .find(['/', '?', '#', ':'])
-            .map_or(address.len(), |offset| start + offset);
+        let std::ops::Range { start, end } = host_range(address);
         let host = &address[start..end];
         for domain in DOMAINS {
             let Some(name_len) = host.len().checked_sub(domain.len()) else {
@@ -121,10 +132,7 @@ impl Region {
 /// its usual names. The proxy behind the second names rewrites the addresses in
 /// what FAF's API answers, so a client in that region sees both forms.
 pub fn canonical(address: &str) -> Cow<'_, str> {
-    let start = address.find("://").map_or(0, |scheme| scheme + 3);
-    let end = address[start..]
-        .find(['/', '?', '#', ':'])
-        .map_or(address.len(), |offset| start + offset);
+    let std::ops::Range { start, end } = host_range(address);
     let host = &address[start..end];
     let marker = format!(".{RUSSIA_LABEL}.");
     let Some((name, domain)) = host.split_once(marker.as_str()) else {

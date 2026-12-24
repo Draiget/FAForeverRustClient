@@ -50,7 +50,7 @@ pub(super) const EXE_BYTES: usize = 0x476666 + 4;
 /// path of every request, so a test can tell what was fetched and what was
 /// not. One request per connection, answered and closed, the shape of the
 /// fake API in `tests/replay_install.rs`.
-pub(super) struct FakeServer {
+pub(crate) struct FakeServer {
     pub(super) base: String,
     requests: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 }
@@ -66,11 +66,19 @@ impl FakeServer {
         routes: Vec<(String, Vec<u8>)>,
         redirects: Vec<(String, String)>,
     ) -> Self {
-        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
             .await
             .unwrap();
+        Self::serve(listener, routes, redirects)
+    }
+
+    fn serve(
+        listener: tokio::net::TcpListener,
+        routes: Vec<(String, Vec<u8>)>,
+        redirects: Vec<(String, String)>,
+    ) -> Self {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let routes: std::sync::Arc<std::collections::HashMap<String, Vec<u8>>> =
             std::sync::Arc::new(routes.into_iter().collect());
@@ -125,8 +133,51 @@ impl FakeServer {
         Self { base, requests }
     }
 
+    /// [`Self::start_with_redirects`] standing in for the regional names, with
+    /// a client that finds it under them and nowhere else, and follows no
+    /// redirect itself. Each redirect is a path, and the FAF name and path it
+    /// leads to: the usual name, as FAF's servers send it.
+    pub(crate) async fn start_regional(
+        routes: Vec<(String, Vec<u8>)>,
+        redirects: Vec<(&str, &str, &str)>,
+    ) -> (Self, reqwest::Client) {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let redirects = redirects
+            .into_iter()
+            .map(|(from, name, path)| {
+                let to = format!("http://{name}.faforever.com:{}{path}", address.port());
+                (from.to_string(), to)
+            })
+            .collect();
+        let mut client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(std::time::Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none());
+        for name in ["api", "content", "replay"] {
+            client = client.resolve(&format!("{name}.ru.faforever.com"), address);
+            // A hop left unmapped fails here instead of leaving the machine.
+            client = client.resolve(
+                &format!("{name}.faforever.com"),
+                std::net::SocketAddr::from(([127, 0, 0, 2], 9)),
+            );
+        }
+        (
+            Self::serve(listener, routes, redirects),
+            client.build().unwrap(),
+        )
+    }
+
+    /// `path` on this server under the regional `name`.
+    pub(crate) fn regional(&self, name: &str, path: &str) -> String {
+        let port = self.base.rsplit(':').next().unwrap();
+        format!("http://{name}.ru.faforever.com:{port}{path}")
+    }
+
     /// The paths asked for so far, in order.
-    pub(super) fn requests(&self) -> Vec<String> {
+    pub(crate) fn requests(&self) -> Vec<String> {
         self.requests.lock().unwrap().clone()
     }
 }

@@ -51,6 +51,21 @@ fn every_service_uses_the_chosen_region() {
     assert_eq!(MapsConfig::faf().content_base, CONTENT);
     assert_eq!(ModsConfig::faf().content_base, CONTENT);
 
+    // One set by its variable stays as written, and so does every address on
+    // that host that the API or a redirect names later.
+    let content = "https://content.faforever.com/maps/a.zip";
+    assert_eq!(
+        region::regional(content),
+        "https://content.ru.faforever.com/maps/a.zip"
+    );
+    std::env::set_var("FAF_CONTENT_BASE", "https://content.faforever.com");
+    assert_eq!(
+        MapsConfig::faf().content_base,
+        "https://content.faforever.com"
+    );
+    assert_eq!(region::regional(content), content);
+    assert_eq!(region::regional("https://api.faforever.com"), API);
+
     // Fixed for the run: a later choice waits for the next start.
     assert_eq!(region::choose(Region::Default), Region::Russia);
 }

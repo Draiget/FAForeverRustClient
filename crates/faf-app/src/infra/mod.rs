@@ -394,10 +394,13 @@ pub fn migrate_legacy_directories() {
 /// A fallback that is one of FAF's addresses is the active region's address
 /// for it (see [`region`]); a value from the environment is used as written.
 pub(crate) fn env_or(key: &str, fallback: impl Into<String>) -> String {
-    std::env::var(key)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| regional_default(fallback))
+    match std::env::var(key).ok().filter(|v| !v.is_empty()) {
+        Some(value) => {
+            region::keep_as_written(&value);
+            value
+        }
+        None => regional_default(fallback),
+    }
 }
 
 /// A compiled-in default, as the active region reaches it.
@@ -416,7 +419,11 @@ fn regional_default(fallback: impl Into<String>) -> String {
 /// returned as written. [`env_or`] cannot express this, because it treats an
 /// empty value the same as an absent one.
 pub(crate) fn env_or_disabled(key: &str, fallback: impl Into<String>) -> String {
-    or_disabled(std::env::var(key).ok(), regional_default(fallback))
+    let value = std::env::var(key).ok();
+    if let Some(value) = &value {
+        region::keep_as_written(value);
+    }
+    or_disabled(value, regional_default(fallback))
 }
 
 /// The rule [`env_or_disabled`] applies, apart from the environment so it can

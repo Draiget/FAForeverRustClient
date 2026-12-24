@@ -184,6 +184,20 @@ pub(crate) fn no_redirect_http_client() -> reqwest::Client {
         .clone()
 }
 
+/// Where a redirect from `from` leads, as this run's region reaches it.
+///
+/// A server names its next hop by the usual address in every region. Followed
+/// as given, a download would leave the region on its second request, or be
+/// refused where each hop is held to the configured, regional base. Every loop
+/// that follows redirects by hand goes through here.
+pub(crate) fn redirect_target(
+    from: &url::Url,
+    location: &str,
+) -> Result<url::Url, url::ParseError> {
+    let target = from.join(location)?;
+    url::Url::parse(&crate::infra::region::regional(target.as_str()))
+}
+
 /// How many redirects [`send_checking_each_hop`] follows before giving up.
 const MAX_CHECKED_REDIRECTS: usize = 5;
 
@@ -236,8 +250,7 @@ pub(crate) async fn send_checking_each_hop(
             .get(reqwest::header::LOCATION)
             .and_then(|value| value.to_str().ok())
             .ok_or_else(|| "a redirect without a destination".to_string())?;
-        url = url
-            .join(location)
+        url = redirect_target(&url, location)
             .map_err(|_| "a redirect to an invalid address".to_string())?;
     }
     Err("too many redirects".into())
@@ -333,6 +346,65 @@ fn base_builder() -> reqwest::ClientBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::infra::game_updater::test_support::FakeServer;
+    use crate::infra::region::{test_region, Region};
+
+    #[test]
+    fn a_redirect_stays_in_the_region() {
+        let from = url::Url::parse("https://api.ru.faforever.com/game/1/replay").unwrap();
+        let to = |region, location| {
+            let _region = test_region::enter(region);
+            redirect_target(&from, location).unwrap().to_string()
+        };
+        assert_eq!(
+            to(
+                Region::Russia,
+                "https://content.faforever.com/maps/a%20b.zip?verify=x"
+            ),
+            "https://content.ru.faforever.com/maps/a%20b.zip?verify=x"
+        );
+        // Already regional, relative, or not FAF's.
+        for (location, expected) in [
+            (
+                "https://content.ru.faforever.com/a",
+                "https://content.ru.faforever.com/a",
+            ),
+            ("/b", "https://api.ru.faforever.com/b"),
+            ("https://example.org/c", "https://example.org/c"),
+        ] {
+            assert_eq!(to(Region::Russia, location), expected);
+        }
+        assert_eq!(
+            to(Region::Default, "https://content.faforever.com/a"),
+            "https://content.faforever.com/a"
+        );
+        assert!(redirect_target(&from, "https://").is_err());
+    }
+
+    /// The download itself, against a server that redirects by the usual name
+    /// the way FAF's do. Only the regional names lead to it.
+    #[tokio::test]
+    async fn a_regional_download_follows_a_redirect_to_a_usual_name() {
+        let _region = test_region::enter(Region::Russia);
+        let (server, http) = FakeServer::start_regional(
+            vec![("/maps/b.zip".into(), b"map".to_vec())],
+            vec![("/maps/a.zip", "content", "/maps/b.zip")],
+        )
+        .await;
+        let start = server.regional("content", "/maps/a.zip");
+        let response = send_checking_each_hop(
+            &start,
+            |hop| match hop.host_str() {
+                Some("content.ru.faforever.com") => Ok(()),
+                other => Err(format!("asked for {other:?}")),
+            },
+            |hop| http.get(hop),
+        )
+        .await
+        .expect("both hops answer");
+        assert_eq!(response.bytes().await.unwrap().as_ref(), b"map");
+        assert_eq!(server.requests(), ["/maps/a.zip", "/maps/b.zip"]);
+    }
 
     /// This policy is the whole of the mitigation FAF chose over signing the
     /// map generator and the installer, so it is asserted rather than assumed.

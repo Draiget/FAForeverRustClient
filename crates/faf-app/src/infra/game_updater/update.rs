@@ -1039,8 +1039,7 @@ async fn get_featured_file(
                     file.name
                 )
             })?;
-        url = url
-            .join(location)
+        url = crate::infra::http::redirect_target(&url, location)
             .map_err(|_| format!("could not download {}: an invalid redirect", file.name))?;
     }
     Err(format!(
@@ -1364,6 +1363,37 @@ mod tests {
         );
         assert!(!allowed("file:///C:/Windows/System32/cmd.exe", base));
         assert!(!allowed("not a url", base));
+    }
+
+    /// The API names a file by its usual address and the server redirects by
+    /// the usual name too; a regional client reaches both under its own.
+    #[tokio::test]
+    async fn a_regional_game_file_follows_a_redirect_to_a_usual_name() {
+        use crate::infra::game_updater::test_support::FakeServer;
+        use crate::infra::region::{test_region, Region};
+
+        let _region = test_region::enter(Region::Russia);
+        let (server, http) = FakeServer::start_regional(
+            vec![("/cache/x.nx2".into(), b"file".to_vec())],
+            vec![("/faf/x.nx2", "content", "/cache/x.nx2")],
+        )
+        .await;
+        let file = FeaturedModFile {
+            group: "bin".into(),
+            name: "x.nx2".into(),
+            md5: String::new(),
+            version: None,
+            cacheable_url: server
+                .regional("content", "/faf/x.nx2")
+                .replace(".ru.", "."),
+            hmac_token: "token".into(),
+            hmac_parameter: "verify".into(),
+        };
+        let response = get_featured_file(&http, &file, &server.regional("api", ""))
+            .await
+            .expect("both hops answer");
+        assert_eq!(response.bytes().await.unwrap().as_ref(), b"file");
+        assert_eq!(server.requests(), ["/faf/x.nx2", "/cache/x.nx2"]);
     }
 
     #[test]
