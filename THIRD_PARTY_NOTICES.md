@@ -112,6 +112,16 @@ ogrids linked by their sides, with the game's compression and culling.
 
 Nothing of either project is embedded, linked to or fetched by the client.
 
+## Forged Alliance shaders (FAForever/fa)
+
+The shaders of the 3D map view in `ui/src/features/maps/map3d/shaders/` are
+GLSL ports of the effect files of the
+[FAForever game repository](https://github.com/FAForever/fa) (`effects/`:
+`terrain.fx`, `water2.fx`, `mesh.fx`, `sky.fx` and `frame.fx`), which FAF
+contributors develop from the originals by Gas Powered Games. Textures and
+meshes are not part of this client: the view reads them from the player's own
+installation of the game.
+
 ## Lucide icons
 
 The drawings in `ui/src/design-system/Icon.tsx`, except the GitHub, Twitch and
