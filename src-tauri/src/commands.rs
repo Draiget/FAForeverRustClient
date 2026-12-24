@@ -12,7 +12,7 @@
 //! * [`webview_engine`], [`exit_app`] and [`page_ready`] are facts about, and
 //!   control over, the shell process itself.
 
-use faf_domain::native::{MapAnalysis, MarkedMapPreview, UnitIconNames};
+use faf_domain::native::{MapAnalysis, MapScene, MarkedMapPreview, UnitIconNames};
 use faf_domain::AppCommand;
 use faf_ipc::shell::{LogPreview, VersionedSnapshot, WebviewEngine};
 use tauri::Manager;
@@ -488,6 +488,49 @@ pub(crate) async fn map_analysis(
     let game_path = core.0.with_state(|state| state.settings.game_path.clone());
     tauri::async_runtime::spawn_blocking(move || {
         faf_app::infra::map_analysis::map_analysis(&folder_name, &game_path)
+    })
+    .await
+    .map_err(|_| "file worker stopped".to_string())?
+}
+
+/// What an installed map looks like, for the 3D view (see
+/// `faf_app::infra::map_scene`). Three commands, because the page wants the
+/// description as a typed value and the rest as bytes: the heightmap, masks
+/// and prop places of a large map are tens of megabytes, its textures more.
+#[tauri::command]
+pub(crate) async fn map_scene(
+    core: tauri::State<'_, Core>,
+    folder_name: String,
+) -> Result<MapScene, String> {
+    let game_path = core.0.with_state(|state| state.settings.game_path.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        faf_app::infra::map_scene::map_scene(&folder_name, &game_path)
+    })
+    .await
+    .map_err(|_| "file worker stopped".to_string())?
+}
+
+/// The heightmap, masks and prop places of [`map_scene`]'s map.
+#[tauri::command]
+pub(crate) async fn map_scene_data(folder_name: String) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        faf_app::infra::map_scene::map_scene_data(&folder_name).map(tauri::ipc::Response::new)
+    })
+    .await
+    .map_err(|_| "file worker stopped".to_string())?
+}
+
+/// Textures and meshes from the game's archives and the maps folder, by the
+/// paths the map and its props name them with.
+#[tauri::command]
+pub(crate) async fn map_scene_assets(
+    core: tauri::State<'_, Core>,
+    paths: Vec<String>,
+) -> Result<tauri::ipc::Response, String> {
+    let game_path = core.0.with_state(|state| state.settings.game_path.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        faf_app::infra::map_scene::map_scene_assets(&paths, &game_path)
+            .map(tauri::ipc::Response::new)
     })
     .await
     .map_err(|_| "file worker stopped".to_string())?

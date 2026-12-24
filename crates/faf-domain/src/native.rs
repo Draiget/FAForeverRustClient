@@ -14,6 +14,9 @@ use serde::Serialize;
 use specta::Type;
 
 use crate::protocol::navigation::NavLayer;
+use crate::protocol::scmap_scene::{
+    EnvironmentCube, GroundLayer, MapDecal, MapLight, MapSky, MapWater,
+};
 
 /// What the map dialog draws: an installed map's pathing regions per layer
 /// and its reclaim, over its preview.
@@ -59,6 +62,55 @@ pub struct ReclaimPicture {
     pub valued: usize,
     /// Where the mass is: brighter where there is more.
     pub image: String,
+}
+
+/// What the 3D view draws a map from. The large blocks (the heightmap, the
+/// masks, where each prop stands) come beside it as bytes, and the textures
+/// and meshes named here are asked for by their paths.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MapScene {
+    /// In ogrids.
+    pub width: u32,
+    pub height: u32,
+    pub height_scale: f32,
+    /// The terrain shader's technique, `TTerrainXP`.
+    pub shader: String,
+    pub environment_cubes: Vec<EnvironmentCube>,
+    pub light: MapLight,
+    pub water: MapWater,
+    /// Lower, strata 0 to 7, upper.
+    pub albedo: Vec<GroundLayer>,
+    /// The same without the upper layer.
+    pub normals: Vec<GroundLayer>,
+    pub decals: Vec<MapDecal>,
+    /// Files older than version 58 have none; the game makes one up.
+    pub sky: Option<MapSky>,
+    /// Every kind of prop on the map, in the order the props count them.
+    pub props: Vec<PropModel>,
+}
+
+/// How a kind of prop is drawn, from its blueprint.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PropModel {
+    pub scale: f32,
+    /// Finest first; empty where the blueprint is missing.
+    pub lods: Vec<PropLod>,
+}
+
+/// One level of detail of a [`PropModel`]. The paths are where the game looks;
+/// a texture may not exist.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PropLod {
+    pub mesh: String,
+    pub albedo: String,
+    pub normals: String,
+    pub specular: String,
+    pub shader: String,
+    /// How far away it is still used.
+    pub cut_off: f32,
 }
 
 /// A map's clean picture and its markers, in map units.

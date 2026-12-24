@@ -126,6 +126,7 @@ pub mod lobby_ws;
 pub mod map_analysis;
 pub mod map_generator;
 pub mod map_markers;
+pub mod map_scene;
 pub mod maps;
 mod metadata_file;
 pub mod mods;

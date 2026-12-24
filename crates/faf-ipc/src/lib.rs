@@ -18,7 +18,7 @@
 
 pub mod shell;
 
-use faf_domain::native::{MapAnalysis, MarkedMapPreview, UnitIconNames};
+use faf_domain::native::{MapAnalysis, MapScene, MarkedMapPreview, UnitIconNames};
 use faf_domain::state::{ContributionProblem, DraftRejection, ReviewProblem};
 use faf_domain::{AppCommand, AppEvent, AppState};
 use specta::Types;
@@ -65,6 +65,7 @@ pub fn typescript_bindings() -> Result<String, specta_typescript::Error> {
         .register::<NotificationDisplay>()
         .register::<PickRequest>()
         .register::<MapAnalysis>()
+        .register::<MapScene>()
         .register::<MarkedMapPreview>()
         .register::<UnitIconNames>();
 

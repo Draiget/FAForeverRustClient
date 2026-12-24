@@ -27,6 +27,7 @@ pub mod rating;
 pub mod replay_query;
 pub mod report_log;
 pub mod scmap;
+pub mod scmap_scene;
 pub mod stun;
 pub mod tourney;
 pub mod unit_history;

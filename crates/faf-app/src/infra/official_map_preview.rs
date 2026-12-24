@@ -56,7 +56,7 @@ pub fn preview_png_from(checked_game_dir: Option<String>, folder_name: &str) -> 
 /// game ships the folders upper case, and a case-sensitive file system (the
 /// game under Wine) would otherwise miss every one of them for a name the
 /// lobby sends lower case.
-fn scmap_path(original_game_dir: &Path, folder_name: &str) -> Option<PathBuf> {
+pub(super) fn scmap_path(original_game_dir: &Path, folder_name: &str) -> Option<PathBuf> {
     if original_game_dir.as_os_str().is_empty() || !is_base_game_map(folder_name) {
         return None;
     }
@@ -66,7 +66,7 @@ fn scmap_path(original_game_dir: &Path, folder_name: &str) -> Option<PathBuf> {
 }
 
 /// The entry of `dir` called `name`, ignoring ASCII case.
-fn entry_named(dir: &Path, name: &str) -> Option<PathBuf> {
+pub(super) fn entry_named(dir: &Path, name: &str) -> Option<PathBuf> {
     let exact = dir.join(name);
     if exact.exists() {
         return Some(exact);

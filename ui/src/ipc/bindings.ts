@@ -2959,6 +2959,12 @@ export type EntrantRatings = {
 	reason: string,
 };
 
+/**  The reflections of a kind of thing: `<default>`, `<aeon>` and so on. */
+export type EnvironmentCube = {
+	name: string,
+	texture: string,
+};
+
 /**  The catalogue document, as the port hands it over. */
 export type EventCatalogue = {
 	events: CalendarEvent[],
@@ -4194,6 +4200,12 @@ export type GeneratorStatus = { type: "idle" } |
  *  ignore error messages.
  */
 { type: "cancelled" };
+
+/**  One ground texture and how many ogrids it spans before it repeats. */
+export type GroundLayer = {
+	texture: string,
+	scale: number | null,
+};
 
 /**  One pending submission, as the queue lists it. */
 export type GuideSubmission = {
@@ -5614,6 +5626,28 @@ export type MapAnalysis = {
 	reclaim: ReclaimPicture,
 };
 
+export type MapCirrusLayer = {
+	frequency: [(number | null), (number | null)],
+	speed: number | null,
+	direction: [(number | null), (number | null)],
+};
+
+/**
+ *  A picture laid on the ground. `kind` is the engine's number for what it
+ *  changes: 1 colour, 2 and 7 normals, 4 colour on the water, 6 glow, 8 a
+ *  glowing mask, 9 colour lit as the expansion does.
+ */
+export type MapDecal = {
+	kind: number,
+	textures: string[],
+	scale: [(number | null), (number | null), (number | null)],
+	position: [(number | null), (number | null), (number | null)],
+	rotation: [(number | null), (number | null), (number | null)],
+	/**  It fades out towards this distance, and in from `near_cut_off`. */
+	cutOff: number | null,
+	nearCutOff: number | null,
+};
+
 /**  A map being added to or edited in a tournament's own map database. */
 export type MapDraft = {
 	/**  Empty to add a new map; an existing id edits that one. */
@@ -5867,6 +5901,19 @@ export type MapLayerPicture = {
 	image: string,
 };
 
+export type MapLight = {
+	multiplier: number | null,
+	sunDirection: [(number | null), (number | null), (number | null)],
+	sunAmbience: [(number | null), (number | null), (number | null)],
+	sunColour: [(number | null), (number | null), (number | null)],
+	shadowFill: [(number | null), (number | null), (number | null)],
+	specular: [(number | null), (number | null), (number | null), (number | null)],
+	bloom: number | null,
+	fogColour: [(number | null), (number | null), (number | null)],
+	fogStart: number | null,
+	fogEnd: number | null,
+};
+
 /**
  *  Status of a list fetch (vault or installed): separate from
  *  [`InstallStatus`], since browsing and installing are independent
@@ -5883,6 +5930,13 @@ export type MapPick = {
 	poolIds: string[],
 	/**  Single maps, on top of the pools' own. */
 	mapIds: string[],
+};
+
+export type MapPlanet = {
+	position: [(number | null), (number | null), (number | null)],
+	rotation: number | null,
+	scale: [(number | null), (number | null)],
+	uv: [(number | null), (number | null), (number | null), (number | null)],
 };
 
 /**  A named set of maps, with the ban/pick order it is played in. */
@@ -5918,6 +5972,54 @@ export type MapPool = {
 export type MapPoolsSeen = {
 	queueName: string,
 	assignments: number[],
+};
+
+/**
+ *  What the 3D view draws a map from. The large blocks (the heightmap, the
+ *  masks, where each prop stands) come beside it as bytes, and the textures
+ *  and meshes named here are asked for by their paths.
+ */
+export type MapScene = {
+	/**  In ogrids. */
+	width: number,
+	height: number,
+	heightScale: number | null,
+	/**  The terrain shader's technique, `TTerrainXP`. */
+	shader: string,
+	environmentCubes: EnvironmentCube[],
+	light: MapLight,
+	water: MapWater,
+	/**  Lower, strata 0 to 7, upper. */
+	albedo: GroundLayer[],
+	/**  The same without the upper layer. */
+	normals: GroundLayer[],
+	decals: MapDecal[],
+	/**  Files older than version 58 have none; the game makes one up. */
+	sky: MapSky | null,
+	/**  Every kind of prop on the map, in the order the props count them. */
+	props: PropModel[],
+};
+
+export type MapSky = {
+	position: [(number | null), (number | null), (number | null)],
+	horizonHeight: number | null,
+	scale: number | null,
+	/**  The angle above the horizon at which the dome begins. */
+	startAngle: number | null,
+	segmentsAround: number,
+	segmentsUp: number,
+	zenithHeight: number | null,
+	horizonColour: [(number | null), (number | null), (number | null)],
+	zenithColour: [(number | null), (number | null), (number | null)],
+	glowMultiplier: number | null,
+	albedo: string,
+	glow: string,
+	planets: MapPlanet[],
+	cirrusMultiplier: number | null,
+	cirrusColour: [(number | null), (number | null), (number | null)],
+	cirrus: string,
+	/**  Always four. */
+	cirrusLayers: MapCirrusLayer[],
 };
 
 /**
@@ -6045,6 +6147,32 @@ export type MapVisibilityStatus = { type: "idle" } | { type: "working"; payload:
 } } | { type: "failed"; payload: {
 	reason: string,
 } };
+
+export type MapWater = {
+	present: boolean,
+	elevation: number | null,
+	elevationDeep: number | null,
+	elevationAbyss: number | null,
+	surfaceColour: [(number | null), (number | null), (number | null)],
+	colourLerp: [(number | null), (number | null)],
+	refractionScale: number | null,
+	unitReflection: number | null,
+	skyReflection: number | null,
+	sunShininess: number | null,
+	sunDirection: [(number | null), (number | null), (number | null)],
+	sunColour: [(number | null), (number | null), (number | null)],
+	sunReflection: number | null,
+	cube: string,
+	ramp: string,
+	/**  Four normal maps that move over each other. */
+	waves: MapWaveLayer[],
+};
+
+export type MapWaveLayer = {
+	texture: string,
+	repeat: number | null,
+	movement: [(number | null), (number | null)],
+};
 
 export type MapsCommand = { type: "cancelVaultLoad" } |
 /**  Fetch the whole catalogue once, as the folder-name lookup index. */
@@ -8919,6 +9047,27 @@ export type ProbeFailure =
 { type: "network"; payload: {
 	reason: string,
 } };
+
+/**
+ *  One level of detail of a [`PropModel`]. The paths are where the game looks;
+ *  a texture may not exist.
+ */
+export type PropLod = {
+	mesh: string,
+	albedo: string,
+	normals: string,
+	specular: string,
+	shader: string,
+	/**  How far away it is still used. */
+	cutOff: number | null,
+};
+
+/**  How a kind of prop is drawn, from its blueprint. */
+export type PropModel = {
+	scale: number | null,
+	/**  Finest first; empty where the blueprint is missing. */
+	lods: PropLod[],
+};
 
 /**  How a director runs a proposal they take over. */
 export type ProposalArea =
