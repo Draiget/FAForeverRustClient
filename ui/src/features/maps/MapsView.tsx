@@ -6,7 +6,7 @@ import { VaultSavedSearches } from "../../shared/components/VaultSavedSearches";
 // the map catalogue and installation state; this component only derives the
 // current search, filters, sorting and selection for presentation.
 
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { type MapFilterDraft, type RankedFilter, useMapFilterDraft } from "./mapFilterDraft";
 import { type InstallFilter, mapsByDownload, mapsMatchingQuery, visibleVaultMaps } from "./mapVaultResults";
 import { StatusNotice } from "../../design-system/StatusNotice";
@@ -66,6 +66,8 @@ import {
   useForgetFiltersOnLeave,
   useRememberFilter,
 } from "../../shared/filterMemory";
+
+const Map3dDialog = lazy(() => import("./map3d/Map3dDialog").then((module) => ({ default: module.Map3dDialog })));
 
 type SubView = MapsSection;
 const MAP_SIZES = [64, 128, 256, 512, 1024, 2048, 4096];
@@ -181,6 +183,7 @@ function VaultView({ busy }: { busy: boolean }) {
   const [pendingHide, setPendingHide] = useState<MapSummary | null>(null);
   const [previewMap, setPreviewMap] = useState<MapSummary | null>(null);
   const [analysedMap, setAnalysedMap] = useState<MapSummary | null>(null);
+  const [mapIn3d, setMapIn3d] = useState<MapSummary | null>(null);
 
   // With filters never remembered (#447), the next visit starts from the
   // default preset. The sort the preset brought is not a filter and stays.
@@ -640,6 +643,7 @@ function VaultView({ busy }: { busy: boolean }) {
                 onPreview={() => setPreviewMap(selected)}
                 onToggleFavorite={() => toggleFavorite(selected.folderName, mapDownloadUrl(selected))}
                 onAnalyse={() => setAnalysedMap(selected)}
+                onView3d={() => setMapIn3d(selected)}
               />
             )}
           </div>
@@ -652,6 +656,15 @@ function VaultView({ busy }: { busy: boolean }) {
           title={analysedMap.displayName}
           onClose={() => setAnalysedMap(null)}
         />
+      )}
+      {mapIn3d && (
+        <Suspense fallback={null}>
+          <Map3dDialog
+            folderName={mapIn3d.folderName}
+            title={mapIn3d.displayName}
+            onClose={() => setMapIn3d(null)}
+          />
+        </Suspense>
       )}
       {pendingUninstall && <MapUninstallDialog mapName={pendingUninstall.displayName} onCancel={() => setPendingUninstall(null)} onConfirm={() => { uninstallMap(pendingUninstall.folderName); setPendingUninstall(null); }} />}
       {pendingHide && <MapHideDialog mapName={pendingHide.displayName} onCancel={() => setPendingHide(null)} onConfirm={() => { setMapVersionHidden(pendingHide.versionId, true); setPendingHide(null); }} />}
@@ -672,8 +685,12 @@ function VaultView({ busy }: { busy: boolean }) {
             )}
           </>}
           footer={mapInstalled(previewMap, installedFolders) ? (
-            <AnalyseMapButton
-              onClick={() => {
+            <InstalledMapTools
+              onView3d={() => {
+                setMapIn3d(previewMap);
+                setPreviewMap(null);
+              }}
+              onAnalyse={() => {
                 setAnalysedMap(previewMap);
                 setPreviewMap(null);
               }}
@@ -685,12 +702,16 @@ function VaultView({ busy }: { busy: boolean }) {
   );
 }
 
-/** Under an installed map's big preview: its pathing and reclaim. */
-function AnalyseMapButton({ onClick }: { onClick: () => void }) {
+/** Under an installed map's big preview: the 3D view, its pathing and reclaim. */
+function InstalledMapTools({ onView3d, onAnalyse }: { onView3d: () => void; onAnalyse: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="map-analysis-entry">
-      <Button variant="ghost" onClick={onClick}>
+      <Button variant="ghost" onClick={onView3d}>
+        <Icon name="box" size={15} />
+        {t("maps.view3d.open")}
+      </Button>
+      <Button variant="ghost" onClick={onAnalyse}>
         <Icon name="grid" size={15} />
         {t("maps.analysis.open")}
       </Button>
@@ -733,6 +754,7 @@ function InstalledView({ busy }: { busy: boolean }) {
   // zoom answers.
   const [previewMap, setPreviewMap] = useState<InstalledMap | MapSummary | null>(null);
   const [analysedMap, setAnalysedMap] = useState<{ folderName: string; title: string } | null>(null);
+  const [mapIn3d, setMapIn3d] = useState<{ folderName: string; title: string } | null>(null);
   // The filters as the setting keeps them (#447). The sort is not one.
   const [remembered] = useState(() =>
     rememberedFilter<InstalledMapFilters | null>(INSTALLED_MAP_FILTERS, null, isFilterRecord));
@@ -1086,6 +1108,14 @@ function InstalledView({ busy }: { busy: boolean }) {
                     <span className="installed-map-actions">
                       <Button
                         className="map-vault-open-folder is-icon"
+                        aria-label={t("maps.view3d.openNamed", { name: metadata?.displayName || map.displayName })}
+                        title={t("maps.view3d.open")}
+                        onClick={() => setMapIn3d({ folderName: map.folderName, title: metadata?.displayName || map.displayName })}
+                      >
+                        <Icon name="box" size={14} />
+                      </Button>
+                      <Button
+                        className="map-vault-open-folder is-icon"
                         aria-label={t("maps.analysis.openNamed", { name: metadata?.displayName || map.displayName })}
                         title={t("maps.analysis.open")}
                         onClick={() => setAnalysedMap({ folderName: map.folderName, title: metadata?.displayName || map.displayName })}
@@ -1138,6 +1168,15 @@ function InstalledView({ busy }: { busy: boolean }) {
           onClose={() => setAnalysedMap(null)}
         />
       )}
+      {mapIn3d && (
+        <Suspense fallback={null}>
+          <Map3dDialog
+            folderName={mapIn3d.folderName}
+            title={mapIn3d.title}
+            onClose={() => setMapIn3d(null)}
+          />
+        </Suspense>
+      )}
       {previewMap && (
         <MapPreviewDialog
           vaultLink={false}
@@ -1145,8 +1184,12 @@ function InstalledView({ busy }: { busy: boolean }) {
           onClose={() => setPreviewMap(null)}
           meta={<>{sizeLabel(previewMap)} · {t("maps.view.playerCount", { count: previewMap.maxPlayers ?? 2 })}</>}
           footer={
-            <AnalyseMapButton
-              onClick={() => {
+            <InstalledMapTools
+              onView3d={() => {
+                setMapIn3d({ folderName: previewMap.folderName, title: previewMap.displayName });
+                setPreviewMap(null);
+              }}
+              onAnalyse={() => {
                 setAnalysedMap({ folderName: previewMap.folderName, title: previewMap.displayName });
                 setPreviewMap(null);
               }}

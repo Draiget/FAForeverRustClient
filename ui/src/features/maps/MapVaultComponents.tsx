@@ -196,6 +196,7 @@ export function MapDetailPanel({
   onPreview,
   onToggleFavorite,
   onAnalyse,
+  onView3d,
 }: {
   map: MapSummary;
   installed: boolean;
@@ -212,6 +213,8 @@ export function MapDetailPanel({
   onToggleFavorite: () => void;
   /** Opens the map's pathing and reclaim, which are read from its files. */
   onAnalyse: () => void;
+  /** Opens the map in 3D, which is drawn from its files. */
+  onView3d: () => void;
 }) {
   useLocale();
   const description = cleanDescription(map.description);
@@ -348,6 +351,15 @@ export function MapDetailPanel({
             </Button>
             {/* Read from the map's own files, so only once it is here; shown
                 either way, so it can be found before the map is installed. */}
+            <Button
+              variant="ghost"
+              disabled={!installed}
+              title={installed ? undefined : t("maps.view3d.needsInstall")}
+              onClick={onView3d}
+            >
+              <Icon name="box" size={15} />
+              {t("maps.view3d.open")}
+            </Button>
             <Button
               variant="ghost"
               disabled={!installed}

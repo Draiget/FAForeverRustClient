@@ -116,6 +116,8 @@ export type IconName =
   // `game-duration-icon`. Distinct glyph on purpose: the two numbers sit next
   // to each other on a replay card and are routinely minutes apart.
   | "hourglass"
+  // A box seen from its corner: something shown in 3D.
+  | "box"
   | "upload"
   | "download"
   | "copy"
@@ -235,6 +237,8 @@ export function Icon({ name, size = 18, ...props }: IconProps) {
     clock: <><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>,
     // Lucide `hourglass`.
     hourglass: <><path d="M5 22h14" /><path d="M5 2h14" /><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></>,
+    // Lucide `box`.
+    box: <><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></>,
     // Lucide `upload`.
     upload: <><path d="M12 3v12" /><path d="m17 8-5-5-5 5" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></>,
     // Lucide `download`.

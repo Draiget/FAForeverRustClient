@@ -18,6 +18,7 @@ import type {
   GameAppStatus,
   LogPreview,
   MapAnalysis,
+  MapScene,
   MarkedMapPreview,
   NotificationDisplay,
   NotificationPopupBatch,
@@ -209,6 +210,21 @@ export const native = {
    */
   readMapAnalysis(folderName: string): Promise<MapAnalysis> {
     return invoke<MapAnalysis>("map_analysis", { folderName });
+  },
+
+  /** What an installed map looks like, for its 3D view (`infra::map_scene`). */
+  readMapScene(folderName: string): Promise<MapScene> {
+    return invoke<MapScene>("map_scene", { folderName });
+  },
+
+  /** That map's heights, masks and prop places, as raw bytes. */
+  readMapSceneData(folderName: string): Promise<ArrayBuffer> {
+    return invoke<ArrayBuffer>("map_scene_data", { folderName });
+  },
+
+  /** Textures and meshes by the paths the map names them with, as raw bytes. */
+  readMapSceneAssets(paths: string[]): Promise<ArrayBuffer> {
+    return invoke<ArrayBuffer>("map_scene_assets", { paths });
   },
 
   /**
