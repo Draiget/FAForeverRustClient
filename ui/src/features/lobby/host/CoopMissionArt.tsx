@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CoopMission, CoopScenario, MapSummary } from "../../../ipc/bindings";
 import { FactionIcon } from "../../../shared/components/FactionIcon";
 import { inferCoopFaction, mapThumbnailCandidates } from "../../../shared/mapPresentation";
+import { regional } from "../../../shared/region";
 import { useLocalMapPreview } from "../../../shared/hooks/useLocalMapPreview";
 import { useTranslation } from "../../../i18n/useTranslation";
 import { translateCoopMissionName } from "../../../i18n";
@@ -36,7 +37,7 @@ export function coopPreviewCandidates(mission: CoopMission, vault: MapSummary[])
         mission.thumbnailUrlSmall,
         ...mapThumbnailCandidates(vault, mission.mapFolderName),
       ]
-        .map(secureImageUrl)
+        .map((url) => regional(secureImageUrl(url)))
         .filter(Boolean),
     ),
   ];

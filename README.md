@@ -87,6 +87,8 @@ Env toggles for local dev:
 - `FAF_LOG`: optional `tracing` filter for client diagnostics (for example
   `faf_app=debug,faforever_rust_client_lib=info,warn`); the default records client info and all warnings
 - `FAF_USER_API_BASE` / `FAF_API_BASE` / `FAF_HYDRA_BASE` / `FAF_LOBBY_URL`: endpoint overrides (e.g. staging)
+- `FAF_REGION`: `ru` uses FAF's second set of addresses (`api.ru.faforever.com` and so on), for a network that
+  cannot reach the usual ones; an endpoint override above still wins
 - `FAF_WEB_LINK_URL`: where the web link connects (`docs/web-link.md`), such as a local web client's
   `ws://localhost:8098/api/link`. Defaults to `wss://webclient.faforever.com/api/link`.
 

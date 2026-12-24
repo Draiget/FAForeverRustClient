@@ -1,4 +1,5 @@
 import { native } from "../ipc/native";
+import { regional } from "./region";
 import { isDesktopShell } from "./webviewEngine";
 
 const FAF_HOSTS = ["faforever.com", "www.faforever.com"];
@@ -45,7 +46,8 @@ export function validateExternalUrl(value: string, allowedHosts: readonly string
   return safeUrl;
 }
 
-async function openValidatedUrl(safeUrl: string): Promise<void> {
+async function openValidatedUrl(validated: string): Promise<void> {
+  const safeUrl = regional(validated);
   if (isDesktopShell()) {
     // Never fall back to webview navigation in the desktop shell. If the OS
     // opener capability fails, propagating that failure is safer than replacing

@@ -9,6 +9,7 @@ import { FactsStrip } from "../../design-system/FactsStrip";
 import { VaultFeaturedBadge } from "../../design-system/VaultFeaturedBadge";
 import { openReviews } from "../../shared/openReviews";
 import { plainError } from "../../shared/plainError";
+import { regional } from "../../shared/region";
 import type {
   InstalledMod,
   ModInstallStatus,
@@ -72,7 +73,7 @@ export function ModPreview({ mod, large = false }: { mod: VaultMod; large?: bool
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [mod.thumbnailUrl]);
   if (!mod.thumbnailUrl || failed) return <ModIcon large={large} />;
-  return <img className={large ? "mod-vault-preview" : "mod-vault-thumb"} src={mod.thumbnailUrl} alt={t("mods.vault.preview", { name: mod.displayName })} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+  return <img className={large ? "mod-vault-preview" : "mod-vault-thumb"} src={regional(mod.thumbnailUrl)} alt={t("mods.vault.preview", { name: mod.displayName })} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
 }
 
 /**
@@ -112,9 +113,9 @@ export function ModIcon({
         {/* On a card, the sides of the band are a blurred, dimmed copy of
             the logo, as the training tab frames a square map preview: the
             mod's own colours rather than an empty border. */}
-        {cover && <img className="mod-vault-cover-backdrop" src={url} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
+        {cover && <img className="mod-vault-cover-backdrop" src={regional(url)} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
         <span className={ICON_CLASS[kind]}>
-          <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+          <img src={regional(url)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
         </span>
       </>
     );

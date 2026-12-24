@@ -129,6 +129,8 @@ impl ModsClient {
         download_url: &str,
         progress: &(dyn Fn(VaultInstallStep) + Sync),
     ) -> Result<Vec<u8>, String> {
+        let download_url = crate::infra::region::regional(download_url);
+        let download_url = download_url.as_ref();
         validate_url(download_url, &self.config.content_base, "mods")?;
         // Not `self.http`: that client follows redirects without asking, and
         // every hop is held to the vault's origin before it is requested.
@@ -397,6 +399,8 @@ async fn head_content_length(http: &reqwest::Client, content_base: &str, url: &s
     if !url.starts_with("https://") {
         return None;
     }
+    let url = crate::infra::region::regional(url);
+    let url = url.as_ref();
     let allowed = |hop: &url::Url| validate_url(hop.as_str(), content_base, "mods");
 
     let head = send_checking_each_hop(url, &allowed, |hop| http.head(hop).timeout(PROBE_TIMEOUT))

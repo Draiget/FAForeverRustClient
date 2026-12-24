@@ -34,6 +34,7 @@ import {
 import type { MessageKey } from "../../../i18n";
 import { useTranslation } from "../../../i18n/useTranslation";
 import { RecoverableImage } from "../../../shared/components/RecoverableImage";
+import { regional } from "../../../shared/region";
 
 export const STATUS_LABEL = {
   hosting: "chat.presence.hosting",
@@ -310,7 +311,7 @@ export function GameSummaryCard({
                         <span className="chat-game-player-avatar" aria-hidden="true">
                           {player.profile?.avatarUrl ? (
                             <img
-                              src={player.profile.avatarUrl}
+                              src={regional(player.profile.avatarUrl)}
                               alt=""
                               title={player.profile.avatarTooltip || undefined}
                               width={40}

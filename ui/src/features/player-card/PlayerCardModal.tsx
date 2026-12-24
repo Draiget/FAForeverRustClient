@@ -31,6 +31,7 @@ import { useTranslation } from "../../i18n/useTranslation";
 import { formatDate, formatDateTime } from "../../shared/format/dates";
 import { usePlayerMenu } from "../../shared/hooks/usePlayerMenu";
 import { ProfileSkeleton } from "./ProfileSkeleton";
+import { regional } from "../../shared/region";
 
 type PlayerCardTab = "overview" | "ratings" | "statistics" | "maps" | "results" | "achievements" | "names" | "clan";
 
@@ -578,7 +579,7 @@ function PlayerCardContent() {
             {avatarUrl && (
               <img
                 className="player-card-avatar"
-                src={avatarUrl}
+                src={regional(avatarUrl)}
                 alt=""
                 title={avatarName || undefined}
                 width={40}

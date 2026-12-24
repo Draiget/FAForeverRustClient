@@ -1,3 +1,5 @@
+import { regional } from "../region";
+
 /**
  * A player's avatar, with their initial as the fallback.
  *
@@ -17,7 +19,7 @@ export function ProfileAvatar({
   if (avatarUrl) {
     return (
       <span className="profile-avatar has-image" title={tooltip || undefined}>
-        <img src={avatarUrl} alt="" loading="lazy" decoding="async" draggable={false} />
+        <img src={regional(avatarUrl)} alt="" loading="lazy" decoding="async" draggable={false} />
       </span>
     );
   }

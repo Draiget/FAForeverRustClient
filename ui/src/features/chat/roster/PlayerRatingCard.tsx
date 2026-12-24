@@ -26,6 +26,7 @@ import {
   noteHoverPanelOpen,
 } from "../../../shared/hoverPanels";
 import { RecoverableImage } from "../../../shared/components/RecoverableImage";
+import { regional } from "../../../shared/region";
 
 /** Roughly the tallest the card gets, so the clamp below leaves room for it. */
 const CARD_HEIGHT_PX = 240;
@@ -47,7 +48,7 @@ export function PlayerRatingCard({
         {profile?.avatarUrl ? (
           <img
             className="chat-player-card-avatar"
-            src={profile.avatarUrl}
+            src={regional(profile.avatarUrl)}
             alt=""
             width={40}
             height={20}

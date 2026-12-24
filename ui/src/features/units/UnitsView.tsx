@@ -8,10 +8,11 @@
 
 import { EmbeddedSite } from "../../shared/components/EmbeddedSite";
 import { useTranslation } from "../../i18n/useTranslation";
+import { regional } from "../../shared/region";
 
 const ETFREEMAN_URL = "https://unitdb.faforever.com/#/";
 
 export function UnitsView() {
   const { t } = useTranslation();
-  return <EmbeddedSite url={ETFREEMAN_URL} title={t("units.frameTitle")} />;
+  return <EmbeddedSite url={regional(ETFREEMAN_URL)} title={t("units.frameTitle")} />;
 }

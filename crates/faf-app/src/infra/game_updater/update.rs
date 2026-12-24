@@ -1007,7 +1007,7 @@ async fn get_featured_file(
     file: &FeaturedModFile,
     api_base: &str,
 ) -> Result<reqwest::Response, String> {
-    let mut url = url::Url::parse(&file.cacheable_url)
+    let mut url = url::Url::parse(&crate::infra::region::regional(&file.cacheable_url))
         .map_err(|_| format!("the API returned an invalid address for {}", file.name))?;
     for hop in 0..=MAX_FEATURED_FILE_REDIRECTS {
         if !is_allowed_download_host(url.as_str(), api_base) {

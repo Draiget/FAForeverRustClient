@@ -8,6 +8,7 @@ import { MatchmakerFactionPicker } from "./MatchmakerFactionPicker";
 import { formatNumber } from "../../../i18n";
 import { useTranslation } from "../../../i18n/useTranslation";
 import { PlayerName } from "../../../shared/components/nameColors";
+import { regional } from "../../../shared/region";
 
 /**
  * The badge shown for a queue the player has no placement in. Taken from the
@@ -70,7 +71,7 @@ export const MatchmakerPlayerCard = memo(function MatchmakerPlayerCard({
           aria-hidden
         >
           <img
-            src={placement?.imageUrl || UNLISTED_DIVISION_IMAGE}
+            src={regional(placement?.imageUrl || UNLISTED_DIVISION_IMAGE)}
             alt=""
             loading="lazy"
             decoding="async"
@@ -93,7 +94,7 @@ export const MatchmakerPlayerCard = memo(function MatchmakerPlayerCard({
             {profile?.avatarUrl && (
               <img
                 className="matchmaker-player-avatar"
-                src={profile.avatarUrl}
+                src={regional(profile.avatarUrl)}
                 alt=""
                 width={40}
                 height={20}

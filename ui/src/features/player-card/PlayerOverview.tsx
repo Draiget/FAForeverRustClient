@@ -18,6 +18,7 @@ import { factionRecords, openStatisticsOn } from "./PlayerStatistics";
 import { playedHours } from "./playerActivity";
 import { requestFullHistory, wholeHistoryAskedFor } from "./usePlayerHistory";
 import { RecoverableImage } from "../../shared/components/RecoverableImage";
+import { regional } from "../../shared/region";
 
 function displayDate(value: string): string {
   return formatDate(value, t("common.notAvailable"));
@@ -429,7 +430,7 @@ function Avatars({ profile, selectable }: { profile: PlayerCardProfile; selectab
             ? `${name}\n${t("playerCard.overview.avatarExpires", { date: displayDate(avatar.expiresAt) })}`
             : name;
           const picture = avatar.url
-            ? <img src={avatar.url} alt="" width={40} height={20} loading="lazy" decoding="async" draggable={false} />
+            ? <img src={regional(avatar.url)} alt="" width={40} height={20} loading="lazy" decoding="async" draggable={false} />
             : <span className="player-avatar-empty" aria-hidden />;
           const className = `player-avatar-tile${avatar.selected ? " is-selected" : ""}`;
           // On your own card each one is a button that puts it on; the one

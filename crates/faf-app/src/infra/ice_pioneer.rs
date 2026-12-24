@@ -27,9 +27,9 @@ use tokio::sync::mpsc;
 use tokio::time::{sleep, Duration};
 
 use crate::infra::connectivity::IceSessionMemory;
-use crate::infra::free_port;
 use crate::infra::relay::GpgRelayServer;
 use crate::infra::session::TokenStore;
+use crate::infra::{env_or, free_port};
 use crate::ports::{ConnectivitySession, IceParams, IcePort, RelayMsg};
 use crate::sync::LockExt;
 
@@ -54,13 +54,6 @@ impl IceConfig {
                 .into_owned(),
         }
     }
-}
-
-fn env_or(key: &str, fallback: impl Into<String>) -> String {
-    std::env::var(key)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| fallback.into())
 }
 
 fn default_adapter_path() -> String {

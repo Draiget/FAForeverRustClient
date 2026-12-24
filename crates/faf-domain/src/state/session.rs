@@ -6,6 +6,8 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::protocol::region::Region;
+
 /// Connection state of the backend session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +34,9 @@ pub struct SessionState {
     /// a way that looks like the client is broken. The UI uses this to decide
     /// whether to offer it at all.
     pub offline_auth: bool,
+    /// Which set of FAF's addresses this process talks to. Fixed at startup:
+    /// `GeneralPreferences::region` is the choice for the next start.
+    pub region: Region,
 }
 
 /// Things that have happened to the session. The only way [`SessionState`] changes.
@@ -43,6 +48,7 @@ pub enum SessionEvent {
     BackendReady {
         version: String,
         offline_auth: bool,
+        region: Region,
     },
     Disconnected,
 }
@@ -64,10 +70,12 @@ pub fn reduce(state: &mut SessionState, event: &SessionEvent) {
         SessionEvent::BackendReady {
             version,
             offline_auth,
+            region,
         } => {
             state.status = ConnectionStatus::Connected;
             state.backend_version = version.clone();
             state.offline_auth = *offline_auth;
+            state.region = *region;
         }
         SessionEvent::Disconnected => {
             state.status = ConnectionStatus::Disconnected;
@@ -99,11 +107,13 @@ mod tests {
             &SessionEvent::BackendReady {
                 version: "1.2.3".into(),
                 offline_auth: false,
+                region: Region::Russia,
             },
         );
         assert_eq!(s.status, ConnectionStatus::Connected);
         assert_eq!(s.backend_version, "1.2.3");
         assert!(!s.offline_auth);
+        assert_eq!(s.region, Region::Russia);
     }
 
     #[test]
@@ -117,6 +127,7 @@ mod tests {
             &SessionEvent::BackendReady {
                 version: "1.2.3".into(),
                 offline_auth: true,
+                region: Region::Default,
             },
         );
         assert!(s.offline_auth);
@@ -128,6 +139,7 @@ mod tests {
             backend_version: "1.2.3".into(),
             status: ConnectionStatus::Connected,
             offline_auth: true,
+            region: Region::Russia,
         };
         reduce(&mut s, &SessionEvent::Disconnected);
         assert_eq!(s.status, ConnectionStatus::Disconnected);
@@ -136,5 +148,6 @@ mod tests {
             s.offline_auth,
             "which ports were built does not change when a socket drops"
         );
+        assert_eq!(s.region, Region::Russia, "nor do the addresses in use");
     }
 }

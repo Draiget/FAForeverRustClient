@@ -1,5 +1,6 @@
 import type { AppState, ClientNotification } from "../../ipc/bindings";
 import { mapPresentation } from "../../shared/mapPresentation";
+import { regional } from "../../shared/region";
 import { RecoverableImage } from "../../shared/components/RecoverableImage";
 import { isOfficialMapPreviewUrl } from "../../ipc/native";
 
@@ -20,7 +21,8 @@ export function notificationArtwork(item: ClientNotification, state: AppState): 
   if (!image) return null;
   if (image.startsWith("/assets/") && !image.includes("\\")) return image;
   try {
-    const url = new URL(image);
+    // Here and not at the picture: the desktop card is drawn by a window without this one's state.
+    const url = new URL(regional(image));
     return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }

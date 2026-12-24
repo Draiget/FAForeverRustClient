@@ -13,6 +13,7 @@ import { PlayerName, includesName } from "../../shared/components/nameColors";
 import { tierLabel } from "../../shared/leagueNames";
 import { leaderboardLabel } from "../../shared/playerRatings";
 import type { CrossRatings } from "./LeaderboardTable";
+import { regional } from "../../shared/region";
 
 interface PlayerDetailsPanelProps {
   entry: LeaderboardEntry | null;
@@ -94,7 +95,7 @@ export function PlayerDetailsPanel({ entry, heading, boards, rankedBoard, crossR
           {entry.avatarUrl && (
             <img
               className="leaderboard-avatar"
-              src={entry.avatarUrl}
+              src={regional(entry.avatarUrl)}
               alt=""
               title={entry.avatarTooltip || undefined}
               loading="lazy"
@@ -122,7 +123,7 @@ export function PlayerDetailsPanel({ entry, heading, boards, rankedBoard, crossR
             <span className="leaderboard-player-division">
               {divisionImage && (
                 <img
-                  src={divisionImage}
+                  src={regional(divisionImage)}
                   alt=""
                   width={36}
                   height={18}

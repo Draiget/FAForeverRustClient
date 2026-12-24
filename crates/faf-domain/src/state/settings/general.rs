@@ -2,6 +2,7 @@
 //! itself, and how long the filters of its lists are remembered.
 
 use super::*;
+use crate::protocol::region::Region;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +51,11 @@ pub struct GeneralPreferences {
     /// defaults.
     #[serde(default)]
     pub navigation: NavigationPreferences,
+    /// Which set of FAF's addresses the client uses from its next start on.
+    /// What this run uses is `SessionState::region`: every service reads its
+    /// address once, at startup.
+    #[serde(default)]
+    pub region: Region,
 }
 
 /// How the player moves back and forward through the client (issue 840).
@@ -129,6 +135,7 @@ impl Default for GeneralPreferences {
             filter_memory: FilterMemory::Session,
             keep_running_during_game: true,
             navigation: NavigationPreferences::default(),
+            region: Region::Default,
         }
     }
 }
@@ -142,6 +149,7 @@ preference_patch! {
         filter_memory: FilterMemory,
         keep_running_during_game: bool,
         navigation: NavigationPreferences,
+        region: Region,
     }
 }
 
@@ -154,6 +162,15 @@ mod tests {
         // A settings file from before #447 has no answer and gets the default.
         let general: GeneralPreferences = serde_json::from_str(r#"{"startPage":"news"}"#).unwrap();
         assert_eq!(general.filter_memory, FilterMemory::Session);
+    }
+
+    #[test]
+    fn a_settings_file_from_before_regions_uses_the_usual_addresses() {
+        let general: GeneralPreferences = serde_json::from_str(r#"{"startPage":"news"}"#).unwrap();
+        assert_eq!(general.region, Region::Default);
+        let general: GeneralPreferences =
+            serde_json::from_str(r#"{"startPage":"news","region":"russia"}"#).unwrap();
+        assert_eq!(general.region, Region::Russia);
     }
 
     #[test]

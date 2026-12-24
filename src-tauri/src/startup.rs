@@ -282,6 +282,12 @@ pub(crate) fn start_core(app: &tauri::App, backend_version: String) -> Arc<App> 
     // Real OAuth2 auth and the real lobby WebSocket
     // (`infra::LobbyClient`). Set FAF_FAKE_AUTH=1 to run fully offline
     // without a browser login during local dev.
+    // The player's region first: the ports read their addresses as they are
+    // built, before the settings are loaded on the loop.
+    let settings =
+        faf_app::infra::settings_file::load_sync(&faf_app::infra::settings_file::resolve_path());
+    let region = faf_app::infra::region::choose(settings.general.region);
+    tracing::info!(?region, "FAF addresses");
     let ports = faf_app::infra::ports_from_env();
     let cleanup_files = !ports.offline_auth;
     let (core, app_loop) = App::new(backend_version, ports);

@@ -13,6 +13,7 @@ import { usePlayerMenu } from "../../../shared/hooks/usePlayerMenu";
 import { plainError } from "../../../shared/plainError";
 import { leaderboardLabel } from "../../../shared/playerRatings";
 import { RichText } from "../detail/RichText";
+import { regional } from "../../../shared/region";
 
 /**
  * The Hall of Fame: players by championships, with a search over the names,
@@ -124,7 +125,7 @@ function HallTable({ rows }: { rows: { player: HallPlayer; rank: number }[] }) {
                     {profile?.avatarUrl ? (
                       <img
                         className="tournament-hall-avatar"
-                        src={profile.avatarUrl}
+                        src={regional(profile.avatarUrl)}
                         alt=""
                         width={40}
                         height={20}

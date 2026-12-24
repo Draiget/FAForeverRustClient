@@ -13,6 +13,7 @@ import { useAppStore } from "../../store/store";
 import { SettingRow, SettingsGroup, SettingsSwitch } from "./SettingControls";
 import { LOCALES, LOCALE_KEYS, type Locale } from "../../i18n";
 import { useTranslation } from "../../i18n/useTranslation";
+import { RegionChoice } from "../../shared/components/RegionChoice";
 import { TABS } from "../nav/tabs";
 import { filterMemoryChanged } from "../../shared/filterMemory";
 import { resolveNavigation } from "../nav/useNavigationInput";
@@ -60,6 +61,9 @@ export function GeneralSettingsSection() {
 
   return (
     <SettingsGroup>
+      <SettingRow label={t("region.label")} hint={t("region.hint")}>
+        <RegionChoice />
+      </SettingRow>
       <SettingRow label={t("settings.general.startPage.label")}>
         <select
           className="settings-select"

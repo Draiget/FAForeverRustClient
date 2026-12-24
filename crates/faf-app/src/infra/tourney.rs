@@ -223,14 +223,21 @@ impl TourneyClient {
     async fn vault_preview_data_url(&self, url: &str) -> Option<String> {
         use base64::Engine as _;
         const MAX_PREVIEW_BYTES: usize = 4 * 1024 * 1024;
-        const VAULT_PREVIEW_HOST: &str = "content.faforever.com";
+        // The vault's content host as this run reaches it, which is also
+        // where the picture is fetched from: the address handed in names the
+        // host every region knows it by.
+        let vault_preview_host = crate::infra::region::regional("content.faforever.com");
+        let url = crate::infra::region::regional(url);
+        let url = url.as_ref();
         // Only the vault's own content host, for the address and for every
         // redirect hop before it is requested: a picture fetched from wherever
         // one pointed would be uploaded to the tournament under the
         // organiser's name. Not `self.http`, which follows redirects without
         // asking.
         let from_vault = |address: &url::Url| {
-            if address.scheme() == "https" && address.host_str() == Some(VAULT_PREVIEW_HOST) {
+            if address.scheme() == "https"
+                && address.host_str() == Some(vault_preview_host.as_ref())
+            {
                 Ok(())
             } else {
                 Err("refusing a map preview from outside the vault".to_string())
@@ -862,7 +869,10 @@ impl TourneyMapsPort for TourneyClient {
             // without a picture (#386). Fetched here and sent like an upload;
             // a preview that cannot be had leaves the map without one, as
             // before, rather than failing the save.
-            Some(url) if url.starts_with("https://content.faforever.com/") => {
+            Some(url)
+                if faf_domain::protocol::region::canonical(url)
+                    .starts_with("https://content.faforever.com/") =>
+            {
                 if let Some(image) = self.vault_preview_data_url(url).await {
                     body["image"] = json!(image);
                 }

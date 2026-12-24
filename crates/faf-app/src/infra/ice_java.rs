@@ -32,7 +32,7 @@ use crate::infra::connectivity::IceSessionMemory;
 use crate::infra::gpgnet_proxy::GpgNetProxy;
 use crate::infra::jsonrpc::{JsonRpcClient, RpcNotification};
 use crate::infra::session::TokenStore;
-use crate::infra::{console_window, free_ports};
+use crate::infra::{console_window, env_or, free_ports};
 use crate::ports::{ConnectivitySession, IceDebugWindows, IceParams, IcePort, RelayMsg};
 use crate::sync::LockExt;
 
@@ -139,13 +139,6 @@ fn default_log_dir() -> String {
         .join("iceAdapterLogs")
         .to_string_lossy()
         .into_owned()
-}
-
-fn env_or(key: &str, fallback: impl Into<String>) -> String {
-    std::env::var(key)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| fallback.into())
 }
 
 /// The adapter's own window flags for one launch.

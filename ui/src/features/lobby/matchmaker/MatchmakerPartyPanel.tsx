@@ -28,6 +28,7 @@ import { placementLabel } from "../../../shared/leagueNames";
 import { factionIdFromName, factionLabelFromName, orderFactionNames } from "../../../shared/factions";
 import { UNLISTED_DIVISION_IMAGE } from "./MatchmakerPlayerCard";
 import { isFilterRecord, useRememberedFilter } from "../../../shared/filterMemory";
+import { regional } from "../../../shared/region";
 
 interface InviteModalProps {
   social: SocialState;
@@ -659,7 +660,7 @@ function PartyLeague({ placements }: { placements: PlayerLeaguePlacement[] | und
   return (
     <span className="party-seat-league" role="img" title={label} aria-label={label}>
       <img
-        src={placement?.imageUrl || UNLISTED_DIVISION_IMAGE}
+        src={regional(placement?.imageUrl || UNLISTED_DIVISION_IMAGE)}
         alt=""
         loading="lazy"
         decoding="async"
@@ -815,7 +816,7 @@ export const MatchmakerPartyPanel = memo(function MatchmakerPartyPanel({
               {avatar?.avatarUrl && (
                 <img
                   className="party-seat-avatar"
-                  src={avatar.avatarUrl}
+                  src={regional(avatar.avatarUrl)}
                   alt=""
                   title={avatar.avatarTooltip || undefined}
                   loading="lazy"

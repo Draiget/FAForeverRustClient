@@ -497,6 +497,9 @@ pub(in crate::infra) async fn install_vault_map(
     called_off: &tokio_util::sync::CancellationToken,
 ) -> Result<Option<Vec<InstalledMap>>, String> {
     safe_map_target(dest, folder_name)?;
+    // The catalogue builds an address the API left out from the usual names.
+    let download_url = crate::infra::region::regional(download_url);
+    let download_url = download_url.as_ref();
     validate_url(download_url, content_base, "maps")?;
     let dirs = vec![dest.to_path_buf()];
 

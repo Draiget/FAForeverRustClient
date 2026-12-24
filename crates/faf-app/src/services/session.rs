@@ -15,6 +15,7 @@ pub async fn handle(cmd: SessionCommand, ctx: &ServiceCtx, out: &EventSink) {
             out.emit(SessionEvent::BackendReady {
                 version: ctx.backend_version.clone(),
                 offline_auth: ctx.ports.offline_auth,
+                region: ctx.ports.region,
             });
         }
     }

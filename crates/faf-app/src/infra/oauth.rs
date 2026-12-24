@@ -32,6 +32,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt as _, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use url::Url;
 
+use crate::infra::env_or;
 use crate::infra::session::TokenStore;
 use crate::ports::{AuthError, AuthPort, AuthResult};
 use crate::sync::LockExt;
@@ -89,13 +90,6 @@ impl OAuthConfig {
             keyring_service: base.keyring_service,
         }
     }
-}
-
-fn env_or(key: &str, fallback: String) -> String {
-    std::env::var(key)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or(fallback)
 }
 
 /// Production [`AuthPort`]: OAuth2 Authorization Code + PKCE against FAF Hydra.

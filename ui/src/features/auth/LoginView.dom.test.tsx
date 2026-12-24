@@ -24,6 +24,27 @@ const authState = (event: Partial<AuthState>) => applyEvent({ kind: "Auth", even
 
 const authCommands = () => sentCommands().filter((command) => command.kind === "Auth");
 
+describe("the region choice, mounted", () => {
+  it("saves the choice and offers the restart only while it differs from this run", async () => {
+    const user = userEvent.setup();
+    render(<LoginView />);
+    expect(screen.queryByRole("button", { name: en["region.restart"] })).toBeNull();
+
+    clearSentCommands();
+    await user.selectOptions(screen.getByRole("combobox", { name: en["region.label"] }), "russia");
+    expect(sentCommands()).toEqual([
+      { kind: "Settings", command: { type: "patchGeneral", payload: { patch: { region: "russia" } } } },
+    ]);
+
+    const state = useAppStore.getState().state;
+    applyEvent({ kind: "Settings", event: { field: "general", value: { ...state.settings.general, region: "russia" } } });
+    expect(screen.getByRole("button", { name: en["region.restart"] })).toBeTruthy();
+
+    applyEvent({ kind: "Session", event: { ...state.session, region: "russia" } });
+    expect(screen.queryByRole("button", { name: en["region.restart"] })).toBeNull();
+  });
+});
+
 describe("a failed sign-in, mounted", () => {
   it("says why plainly, keeps the reason on hover, and signs in again from Retry", async () => {
     const user = userEvent.setup();

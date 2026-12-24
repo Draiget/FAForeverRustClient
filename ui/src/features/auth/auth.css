@@ -121,6 +121,21 @@
   accent-color: var(--color-accent);
 }
 
+.login-region {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.login-region-select {
+  font: inherit;
+}
+
 /* Separates the account-free options below from the primary sign-in block. */
 .login-divider {
   display: flex;

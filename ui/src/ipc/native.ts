@@ -390,6 +390,11 @@ export const native = {
     return invoke("exit_app");
   },
 
+  /** Start the client again, for a setting that is read only at startup. */
+  restartApp(): Promise<void> {
+    return invoke("restart_app");
+  },
+
   /**
    * Tell the shell the page has loaded and its close confirmation is
    * listening. Until it hears this, after a start, a crash or a reload, it

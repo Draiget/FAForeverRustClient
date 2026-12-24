@@ -22,6 +22,7 @@ import { useTranslation } from "../../../i18n/useTranslation";
 import { formatDateTime } from "../../../shared/format/dates";
 import { playersByNickname } from "../../../store/reducer";
 import { continuesPrevious } from "./messageFilters";
+import { regional } from "../../../shared/region";
 
 /** Distance from the bottom, in px, still counted as "at the bottom". */
 const STICK_THRESHOLD = 48;
@@ -737,7 +738,7 @@ const Line = memo(function Line({
           <span className="chat-message-avatar">
             {profile?.avatarUrl && (
               <img
-                src={profile.avatarUrl}
+                src={regional(profile.avatarUrl)}
                 alt=""
                 title={profile.avatarTooltip || undefined}
                 width={40}
@@ -762,7 +763,7 @@ const Line = memo(function Line({
           <span className="chat-message-avatar">
             {!continued && profile?.avatarUrl && (
               <img
-                src={profile.avatarUrl}
+                src={regional(profile.avatarUrl)}
                 alt=""
                 title={profile.avatarTooltip || undefined}
                 width={40}

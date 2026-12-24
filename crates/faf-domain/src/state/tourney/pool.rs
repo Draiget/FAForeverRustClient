@@ -148,7 +148,8 @@ pub fn vault_preview_for_new_picture<'a, M>(
         masked: false,
     };
     let url = preview(match_vault_map(&probe, vault, display_name, folder_name)?);
-    url.starts_with("https://content.faforever.com/")
+    crate::protocol::region::canonical(url)
+        .starts_with("https://content.faforever.com/")
         .then_some(url)
 }
 

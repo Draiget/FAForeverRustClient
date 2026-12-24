@@ -9,6 +9,7 @@
 // new source start out visible without an effect to reset anything.
 
 import { useState, type ImgHTMLAttributes } from "react";
+import { regional } from "../region";
 
 type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "hidden"> & {
   src: string;
@@ -26,7 +27,7 @@ export function RecoverableImage({ src, whenBroken = "keep-space", style, onErro
   return (
     <img
       {...rest}
-      src={src}
+      src={regional(src)}
       hidden={broken && whenBroken === "remove"}
       style={broken && whenBroken === "keep-space" ? { ...style, visibility: "hidden" } : style}
       onError={(event) => {

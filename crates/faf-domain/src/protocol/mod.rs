@@ -24,6 +24,7 @@ pub mod markup;
 pub mod mod_info;
 pub mod navigation;
 pub mod rating;
+pub mod region;
 pub mod replay_query;
 pub mod report_log;
 pub mod scmap;

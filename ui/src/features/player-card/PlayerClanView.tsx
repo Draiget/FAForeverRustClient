@@ -11,6 +11,7 @@ import { PlayerName } from "../../shared/components/nameColors";
 import { ClanManagement, LeaveClanAction } from "./ClanManagement";
 import { RecoverableImage } from "../../shared/components/RecoverableImage";
 import { Select } from "../../design-system/Select";
+import { regional } from "../../shared/region";
 
 function displayDate(value: string): string {
   return formatDate(value, t("common.notAvailable"));
@@ -203,7 +204,7 @@ export function PlayerClanView({
                 {member.avatarUrl && (
                   <RecoverableImage
                     className="player-clan-member-avatar"
-                    src={member.avatarUrl}
+                    src={regional(member.avatarUrl)}
                     alt=""
                     loading="lazy"
                     decoding="async"

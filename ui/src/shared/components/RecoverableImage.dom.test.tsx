@@ -7,6 +7,7 @@
 
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { useAppStore } from "../../store/store";
 import { RecoverableImage } from "./RecoverableImage";
 
 const image = (container: HTMLElement) => container.querySelector("img")!;
@@ -35,6 +36,17 @@ describe("RecoverableImage", () => {
 
     rerender(<RecoverableImage src="/league/new.png" alt="" whenBroken="remove" />);
     expect(image(container).hidden).toBe(false);
+  });
+
+  it("loads one of FAF's pictures from the region's address", () => {
+    const before = useAppStore.getState().state;
+    useAppStore.setState({ state: { ...before, session: { ...before.session, region: "russia" } } });
+    try {
+      const { container } = render(<RecoverableImage src="https://content.faforever.com/divisions/a.png" alt="" />);
+      expect(image(container).getAttribute("src")).toBe("https://content.ru.faforever.com/divisions/a.png");
+    } finally {
+      useAppStore.setState({ state: before });
+    }
   });
 
   it("keeps a style of its own and still runs a caller's error handler", () => {

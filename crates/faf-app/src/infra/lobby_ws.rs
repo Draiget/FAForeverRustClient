@@ -972,6 +972,7 @@ async fn fetch_player_logins(
 mod tests {
     use super::*;
     use crate::infra::extract_access_url;
+    use crate::infra::region::Region;
     use serde_json::json;
     use std::time::Duration;
     #[test]
@@ -1123,15 +1124,25 @@ mod tests {
 
     #[test]
     fn extracts_access_url_top_level_and_nested() {
+        let extract = |value| extract_access_url(&value, Region::Default);
         assert_eq!(
-            extract_access_url(&json!({ "accessUrl": "wss://ws.faforever.com/?verify=abc" })),
+            extract(json!({ "accessUrl": "wss://ws.faforever.com/?verify=abc" })),
             Some("wss://ws.faforever.com/?verify=abc".to_string())
         );
         assert_eq!(
-            extract_access_url(&json!({ "data": { "accessUrl": "wss://x/?verify=y" } })),
+            extract(json!({ "data": { "accessUrl": "wss://x/?verify=y" } })),
             Some("wss://x/?verify=y".to_string())
         );
-        assert_eq!(extract_access_url(&json!({ "nope": 1 })), None);
+        assert_eq!(extract(json!({ "nope": 1 })), None);
+    }
+
+    #[test]
+    fn the_access_url_follows_the_region() {
+        let answer = json!({ "accessUrl": "wss://ws.faforever.com/?verify=abc" });
+        assert_eq!(
+            extract_access_url(&answer, Region::Russia),
+            Some("wss://ws.ru.faforever.com/?verify=abc".to_string())
+        );
     }
 
     /// A proof is one long encoded token. Anything with a space in it is a

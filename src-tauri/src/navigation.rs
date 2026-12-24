@@ -6,6 +6,7 @@
 //! module is the decision those hooks make; keeping it apart from the window
 //! builder is what lets the decision be unit tested without a webview.
 
+use faf_domain::protocol::region::canonical;
 use tauri_plugin_opener::OpenerExt;
 
 /// Point the embedded unit database's support control to its FAF forum post.
@@ -20,7 +21,9 @@ pub(crate) const NEWS_EXTERNAL_LINK_SCRIPT: &str = r##"
 (() => {
   const host = window.location.hostname.toLowerCase();
   const isNewsHub =
-    (host === "www.faforever.com" || host === "faforever.com") &&
+    (host === "www.faforever.com" ||
+      host === "www.ru.faforever.com" ||
+      host === "faforever.com") &&
     (window.location.pathname === "/newshub" ||
       window.location.pathname.startsWith("/newshub/"));
   if (!isNewsHub) return;
@@ -82,8 +85,12 @@ pub(crate) fn is_app_origin(url: &tauri::Url) -> bool {
 
 /// The app's own pages plus the site roots the client embeds. Anything else
 /// is a link the user followed out of an embed and belongs in their browser.
+///
+/// An embed under its regional name (`www.ru.faforever.com`) is the same page,
+/// so the list below names each one once.
 pub(crate) fn is_internal_navigation(url: &tauri::Url) -> bool {
-    let url_str = url.as_str();
+    let usual = canonical(url.as_str());
+    let url_str = usual.as_ref();
     is_app_origin(url)
         || url_str == "https://www.faforever.com/newshub"
         || url_str == "https://faforever.com/newshub"
@@ -117,7 +124,9 @@ pub(crate) fn external_target(url: &tauri::Url) -> Option<String> {
         tracing::warn!(scheme = url.scheme(), "refusing to open a non-web link");
         return None;
     }
-    let url_str = url.as_str();
+    // For the comparison only: a link is handed on as it was followed.
+    let usual = canonical(url.as_str());
+    let url_str = usual.as_ref();
     Some(
         if let Some(stripped) =
             url_str.strip_prefix("https://www.faforever.com/newshub/youtube.com/")
@@ -128,7 +137,7 @@ pub(crate) fn external_target(url: &tauri::Url) -> Option<String> {
         {
             format!("https://youtu.be/{stripped}")
         } else {
-            url_str.to_string()
+            url.as_str().to_string()
         },
     )
 }

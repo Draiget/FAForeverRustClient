@@ -31,6 +31,7 @@ import type { MessageKey } from "../../../i18n";
 import { ChatRoomView } from "./ChatRoomView";
 import { PinButton } from "./PinnedChat";
 import type { ChatActions } from "../tourneyActions";
+import { regional } from "../../../shared/region";
 
 /** Ties each room's tab to the conversation it shows. */
 const ROOM_TABS_ID = "tournament-chat-room";
@@ -282,7 +283,7 @@ function OrganiserRow({
           <span className="tournament-chat-roster-avatar" aria-hidden="true">
             {profile?.avatarUrl ? (
               <img
-                src={profile.avatarUrl}
+                src={regional(profile.avatarUrl)}
                 alt=""
                 width={40}
                 height={20}

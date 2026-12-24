@@ -50,6 +50,7 @@ import { DEFAULT_ROSTER_VIEW, readRosterView, shapeRoster, showsRating } from ".
 import { RosterViewMenu } from "./RosterViewMenu";
 import { displayedRating } from "../../../shared/playerRatings";
 import { RecoverableImage } from "../../../shared/components/RecoverableImage";
+import { regional } from "../../../shared/region";
 
 /**
  * The away group is collapsed until opened (issue 835). `#aeolus` keeps
@@ -427,7 +428,7 @@ const RosterRow = memo(function RosterRow({
           <span className="chat-avatar">
             {profile?.avatarUrl ? (
               <img
-                src={profile.avatarUrl}
+                src={regional(profile.avatarUrl)}
                 alt=""
                 title={profile.avatarTooltip || undefined}
                 width={40}

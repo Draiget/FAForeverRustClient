@@ -6,6 +6,7 @@
 
 import type { PlayerSummary } from "../../ipc/bindings";
 import { useTranslation } from "../../i18n/useTranslation";
+import { regional } from "../../shared/region";
 
 interface PlayerChipProps {
   player: PlayerSummary;
@@ -22,7 +23,7 @@ export function PlayerChip({ player, overrideName }: PlayerChipProps) {
       {player.avatarUrl ? (
         <img
           className="player-chip-avatar"
-          src={player.avatarUrl}
+          src={regional(player.avatarUrl)}
           alt=""
           loading="lazy"
           // Decorative: the name beside it already identifies the player, so a

@@ -18,6 +18,7 @@ import type { Trainer } from "../../ipc/bindings";
 import { ipc } from "../../ipc/client";
 import { useTranslation } from "../../i18n/useTranslation";
 import { openHttpsUrl } from "../../shared/externalLinks";
+import { regional } from "../../shared/region";
 import { topicLabel } from "./trainingPresentation";
 
 interface Props {
@@ -105,7 +106,7 @@ export function TrainerTiles({ trainers, discordUrl, loading }: Props) {
             >
               <header>
                 {trainer.avatarUrl ? (
-                  <img src={trainer.avatarUrl} alt="" loading="lazy" aria-hidden />
+                  <img src={regional(trainer.avatarUrl)} alt="" loading="lazy" aria-hidden />
                 ) : (
                   <span className="training-trainer-avatar is-empty" aria-hidden />
                 )}

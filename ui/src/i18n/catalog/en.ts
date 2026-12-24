@@ -360,6 +360,11 @@ export const en = {
   "auth.devBuild": "Development build",
   "auth.enterTestMode": "Enter test mode",
   "auth.devHint": "Local sample account. No browser, no server.",
+  "region.label": "Connect through",
+  "region.default": "Usual FAF servers",
+  "region.russia": "Russia",
+  "region.hint": "Choose Russia if sign-in, chat or downloads hang there. Same account, same games.",
+  "region.restart": "Restart to apply",
 
   // Status bar. The connection words are lowercase on purpose: they render
   // inline after the service name, as in "FAF connected".

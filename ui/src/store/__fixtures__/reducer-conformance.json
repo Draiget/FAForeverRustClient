@@ -6561,6 +6561,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -6718,12 +6719,14 @@
           "expected": {
             "backendVersion": "",
             "offlineAuth": false,
+            "region": "default",
             "status": "connecting"
           },
           "update": {
             "event": {
               "backendVersion": "",
               "offlineAuth": false,
+              "region": "default",
               "status": "connecting"
             },
             "kind": "Session"
@@ -6734,6 +6737,7 @@
             "event": {
               "payload": {
                 "offlineAuth": false,
+                "region": "default",
                 "version": "1.2.3"
               },
               "type": "backendReady"
@@ -6743,12 +6747,14 @@
           "expected": {
             "backendVersion": "1.2.3",
             "offlineAuth": false,
+            "region": "default",
             "status": "connected"
           },
           "update": {
             "event": {
               "backendVersion": "1.2.3",
               "offlineAuth": false,
+              "region": "default",
               "status": "connected"
             },
             "kind": "Session"
@@ -6764,6 +6770,7 @@
             "event": {
               "payload": {
                 "offlineAuth": true,
+                "region": "russia",
                 "version": "1.2.3"
               },
               "type": "backendReady"
@@ -6773,12 +6780,14 @@
           "expected": {
             "backendVersion": "1.2.3",
             "offlineAuth": true,
+            "region": "russia",
             "status": "connected"
           },
           "update": {
             "event": {
               "backendVersion": "1.2.3",
               "offlineAuth": true,
+              "region": "russia",
               "status": "connected"
             },
             "kind": "Session"
@@ -6794,12 +6803,14 @@
           "expected": {
             "backendVersion": "",
             "offlineAuth": true,
+            "region": "russia",
             "status": "disconnected"
           },
           "update": {
             "event": {
               "backendVersion": "",
               "offlineAuth": true,
+              "region": "russia",
               "status": "disconnected"
             },
             "kind": "Session"
@@ -6815,12 +6826,14 @@
           "expected": {
             "backendVersion": "",
             "offlineAuth": true,
+            "region": "russia",
             "status": "connecting"
           },
           "update": {
             "event": {
               "backendVersion": "",
               "offlineAuth": true,
+              "region": "russia",
               "status": "connecting"
             },
             "kind": "Session"
@@ -69959,6 +69972,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70290,6 +70304,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70631,6 +70646,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -70976,6 +70992,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71313,6 +71330,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -71661,6 +71679,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72023,6 +72042,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72377,6 +72397,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -72741,6 +72762,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73184,6 +73206,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -73634,6 +73657,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74037,6 +74061,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -74442,6 +74467,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -75016,6 +75042,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -92617,6 +92644,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -92779,6 +92807,7 @@
                     "mouseButtons": true,
                     "mouseGestures": true
                   },
+                  "region": "russia",
                   "rememberTypedEntries": true,
                   "startPage": "play"
                 }
@@ -92977,6 +93006,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93113,6 +93143,7 @@
                   "mouseButtons": true,
                   "mouseGestures": true
                 },
+                "region": "russia",
                 "rememberTypedEntries": true,
                 "startPage": "play"
               }
@@ -93375,6 +93406,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -93787,6 +93819,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94165,6 +94198,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94522,6 +94556,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -94865,6 +94900,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95234,6 +95270,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95596,6 +95633,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -95947,6 +95985,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -96300,6 +96339,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "russia",
               "rememberTypedEntries": true,
               "startPage": "play"
             },
@@ -96629,6 +96669,7 @@
                       "mouseButtons": true,
                       "mouseGestures": true
                     },
+                    "region": "default",
                     "rememberTypedEntries": false,
                     "startPage": "news"
                   },
@@ -96947,6 +96988,7 @@
                 "mouseButtons": true,
                 "mouseGestures": true
               },
+              "region": "default",
               "rememberTypedEntries": false,
               "startPage": "news"
             },
@@ -97263,6 +97305,7 @@
                     "mouseButtons": true,
                     "mouseGestures": true
                   },
+                  "region": "default",
                   "rememberTypedEntries": false,
                   "startPage": "news"
                 },
@@ -107430,6 +107473,132 @@
         "expected": "",
         "notes": [],
         "playerId": 99
+      }
+    ],
+    "regionalAddresses": [
+      {
+        "address": "https://hydra.faforever.com/path?x=1",
+        "expected": "https://hydra.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://user.faforever.com/path?x=1",
+        "expected": "https://user.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://api.faforever.com/path?x=1",
+        "expected": "https://api.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://ice.faforever.com/path?x=1",
+        "expected": "https://ice.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://ws.faforever.com/path?x=1",
+        "expected": "https://ws.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://content.faforever.com/path?x=1",
+        "expected": "https://content.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://replay.faforever.com/path?x=1",
+        "expected": "https://replay.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://replay-ws.faforever.com/path?x=1",
+        "expected": "https://replay-ws.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://chat.faforever.com/path?x=1",
+        "expected": "https://chat.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://www.faforever.com/path?x=1",
+        "expected": "https://www.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://downloads.faforever.com/path?x=1",
+        "expected": "https://downloads.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://direct.faforever.com/path?x=1",
+        "expected": "https://direct.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://forum.faforever.com/path?x=1",
+        "expected": "https://forum.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://forums.faforever.com/path?x=1",
+        "expected": "https://forums.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://wiki.faforever.com/path?x=1",
+        "expected": "https://wiki.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://tournaments.faforever.com/path?x=1",
+        "expected": "https://tournaments.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://clans.faforever.com/path?x=1",
+        "expected": "https://clans.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://voting.faforever.com/path?x=1",
+        "expected": "https://voting.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://daily.faforever.com/path?x=1",
+        "expected": "https://daily.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://status.faforever.com/path?x=1",
+        "expected": "https://status.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://league.faforever.com/path?x=1",
+        "expected": "https://league.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://unitdb.faforever.com/path?x=1",
+        "expected": "https://unitdb.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://patchnotes.faforever.com/path?x=1",
+        "expected": "https://patchnotes.ru.faforever.com/path?x=1"
+      },
+      {
+        "address": "https://content.faforever.xyz/a.png",
+        "expected": "https://content.ru.faforever.xyz/a.png"
+      },
+      {
+        "address": "https://webclient.faforever.com/",
+        "expected": "https://webclient.faforever.com/"
+      },
+      {
+        "address": "https://faforever.com/rules",
+        "expected": "https://faforever.com/rules"
+      },
+      {
+        "address": "https://content.ru.faforever.com/a.png",
+        "expected": "https://content.ru.faforever.com/a.png"
+      },
+      {
+        "address": "https://content.faforever.com.example.org/a.png",
+        "expected": "https://content.faforever.com.example.org/a.png"
+      },
+      {
+        "address": "https://example.org/?next=https://api.faforever.com/",
+        "expected": "https://example.org/?next=https://api.faforever.com/"
+      },
+      {
+        "address": "data:image/png;base64,AAAA",
+        "expected": "data:image/png;base64,AAAA"
+      },
+      {
+        "address": "",
+        "expected": ""
       }
     ],
     "replayDetailsKept": {
@@ -139747,6 +139916,7 @@
     "session": {
       "backendVersion": "",
       "offlineAuth": false,
+      "region": "default",
       "status": "disconnected"
     },
     "settings": {
@@ -139939,6 +140109,7 @@
           "mouseButtons": true,
           "mouseGestures": true
         },
+        "region": "default",
         "rememberTypedEntries": false,
         "startPage": "news"
       },

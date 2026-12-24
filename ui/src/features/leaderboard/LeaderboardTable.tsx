@@ -9,6 +9,7 @@ import { hourCycleOptions } from "../../shared/format/clock";
 import { clientIntlTag } from "../../shared/format/dates";
 import { tierLabel } from "../../shared/leagueNames";
 import { leaderboardLabel } from "../../shared/playerRatings";
+import { regional } from "../../shared/region";
 
 export type LeaderboardColumn =
   | "rank"
@@ -135,7 +136,7 @@ function playerCell(entry: LeaderboardEntry, openMenu: PlayerMenuOpener, menuOpe
       {entry.avatarUrl ? (
         <img
           className="leaderboard-avatar"
-          src={entry.avatarUrl}
+          src={regional(entry.avatarUrl)}
           alt=""
           title={entry.avatarTooltip || undefined}
           width={40}
@@ -187,7 +188,7 @@ function divisionCell(entry: LeaderboardEntry, label: string) {
       {imageUrl ? (
         <img
           className="leaderboard-division-icon"
-          src={imageUrl}
+          src={regional(imageUrl)}
           alt=""
           width={36}
           height={18}

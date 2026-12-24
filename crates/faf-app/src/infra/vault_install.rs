@@ -824,6 +824,21 @@ fn extract_archive_checked<R: std::io::Read + std::io::Seek>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The catalogue names an archive by its usual address, which a client in
+    /// another region has to turn into its own before this check.
+    #[test]
+    fn a_regional_content_server_takes_the_regional_address_only() {
+        use faf_domain::protocol::region::Region;
+
+        let usual = "https://content.faforever.com/maps/a.v0001.zip";
+        let base = Region::Russia.localize("https://content.faforever.com");
+        assert!(validate_url(usual, &base, "maps").is_err());
+        assert_eq!(
+            validate_url(&Region::Russia.localize(usual), &base, "maps"),
+            Ok(())
+        );
+    }
     use std::io::Cursor;
 
     #[test]

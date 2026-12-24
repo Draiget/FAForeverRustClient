@@ -159,6 +159,7 @@ fn poisoned_delivery_and_state_keep_concurrent_events_in_revision_order() {
                 sink.emit(SessionEvent::BackendReady {
                     version: format!("worker-{index}"),
                     offline_auth: false,
+                    region: Default::default(),
                 });
             })
         })

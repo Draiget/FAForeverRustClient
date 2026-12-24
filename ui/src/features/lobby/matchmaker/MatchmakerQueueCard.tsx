@@ -5,6 +5,7 @@ import type { MatchmakerQueue, PlayerLeaguePlacement, PlayerRatingSummary } from
 import { UNLISTED_DIVISION_IMAGE } from "./MatchmakerPlayerCard";
 import { formatClockDuration } from "../../../shared/format/durations";
 import { placementLabel } from "../../../shared/leagueNames";
+import { regional } from "../../../shared/region";
 import {
   queueRatingGraph,
   RATING_GRAPH_DOMAIN,
@@ -241,7 +242,7 @@ export function MatchmakerQueueCard({
                 to the queue it belongs to. */}
             <img
               className="matchmaker-queue-division"
-              src={placement?.imageUrl || UNLISTED_DIVISION_IMAGE}
+              src={regional(placement?.imageUrl || UNLISTED_DIVISION_IMAGE)}
               alt=""
               title={placementLabel(placement) ?? t("lobby.matchmaker.unplaced")}
               loading="lazy"

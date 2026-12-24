@@ -327,6 +327,11 @@ export const de: Partial<Record<MessageKey, Message>> = {
   "auth.devBuild": "Entwicklungsversion",
   "auth.enterTestMode": "Testmodus starten",
   "auth.devHint": "Lokales Beispielkonto. Kein Browser, kein Server.",
+  "region.label": "Verbinden über",
+  "region.default": "Übliche FAF-Server",
+  "region.russia": "Russland",
+  "region.hint": "Wähle Russland, wenn Anmeldung, Chat oder Downloads dort hängen bleiben. Gleiches Konto, gleiche Spiele.",
+  "region.restart": "Zum Anwenden neu starten",
 
   "status.bar.aria": "Client-Status",
   "status.service.chat": "Chat",
