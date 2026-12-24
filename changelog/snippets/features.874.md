@@ -1,0 +1,1 @@
+- A "Connect through" choice (sign-in screen and Settings, General) with a Russia option, for players there whose sign-in, chat or downloads hang.
