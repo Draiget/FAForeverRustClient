@@ -178,6 +178,7 @@ export const fr: Partial<Record<MessageKey, Message>> = {
   "region.russia": "Russie",
   "region.hint": "Choisissez Russie si la connexion, le chat ou les téléchargements s'y bloquent. Même compte, mêmes parties.",
   "region.restart": "Redémarrer pour appliquer",
+  "region.restartBusy": "Le client n'a pas redémarré, car une partie, une recherche de partie ou l'envoi d'un replay était en cours. Réessayez ensuite.",
 
   "status.bar.aria": "État du client",
   "status.service.chat": "Discussion",

@@ -676,6 +676,17 @@ impl App {
             != 0
     }
 
+    /// Whether closing now would cut something short: a game that is starting
+    /// or running, a join, a matchmaker search, a lesson, or the last game's
+    /// replay upload or lesson result. The rule the client's own update
+    /// follows, for the restart that applies a setting.
+    pub fn closing_would_interrupt(&self) -> bool {
+        self.with_state(services::client_update::game_under_way)
+            || self.game_running()
+            || self.replay_upload_pending()
+            || self.lesson_result_pending()
+    }
+
     /// Delete the generated maps nobody asked to keep, for the shell to call
     /// as the client exits (#720). The Java client does the same on exit
     /// (`MapGeneratorService.destroy`); this one only ever deleted them from

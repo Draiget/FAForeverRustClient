@@ -445,3 +445,26 @@ async fn update_install_wait_ends_without_installing_when_a_join_starts() {
         ClientUpdateStatus::Ready { .. }
     ));
 }
+
+/// The restart that applies a setting asks this before it closes the client.
+#[tokio::test]
+async fn a_game_from_its_launch_to_its_saved_result_blocks_a_restart() {
+    let (app, app_loop) = App::new("0.9.0", fake_ports());
+    let sink = app_loop.sink.clone();
+    assert!(!app.closing_would_interrupt());
+
+    // Not in the game yet, but the other players already wait for this one.
+    sink.emit(LobbyEvent::Joining {
+        id: 1,
+        prepared: false,
+    });
+    assert!(app.closing_would_interrupt());
+    sink.emit(LobbyEvent::JoinCancelled);
+    assert!(!app.closing_would_interrupt());
+
+    let results = &app_loop.ctx.training.lesson_results;
+    results.store(1, Ordering::SeqCst);
+    assert!(app.closing_would_interrupt());
+    results.store(0, Ordering::SeqCst);
+    assert!(!app.closing_would_interrupt());
+}

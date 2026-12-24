@@ -7,10 +7,11 @@
 // which reports its failures through the same slice.
 
 import { useAppStore } from "../../store/store";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthState, InstallState } from "../../ipc/bindings";
+import { native } from "../../ipc/native";
 import { en } from "../../i18n/catalog/en";
 import { failOnConsoleError } from "../../testing/consoleGuard";
 import { applyEvent, clearSentCommands, sentCommands } from "../../testing/mounted";
@@ -42,6 +43,25 @@ describe("the region choice, mounted", () => {
 
     applyEvent({ kind: "Session", event: { ...state.session, region: "russia" } });
     expect(screen.queryByRole("button", { name: en["region.restart"] })).toBeNull();
+  });
+
+  it("says why the shell refused a restart during a game or a replay upload", async () => {
+    const restartApp = vi.spyOn(native, "restartApp").mockResolvedValue(false);
+    const user = userEvent.setup();
+    const state = useAppStore.getState().state;
+    applyEvent({ kind: "Settings", event: { field: "general", value: { ...state.settings.general, region: "russia" } } });
+    render(<LoginView />);
+    expect(screen.queryByText(en["region.restartBusy"])).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: en["region.restart"] }));
+    expect(restartApp).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(en["region.restartBusy"])).toBeTruthy();
+
+    // Once nothing is in the way the note goes.
+    restartApp.mockResolvedValue(true);
+    await user.click(screen.getByRole("button", { name: en["region.restart"] }));
+    await waitFor(() => expect(screen.queryByText(en["region.restartBusy"])).toBeNull());
+    restartApp.mockRestore();
   });
 });
 

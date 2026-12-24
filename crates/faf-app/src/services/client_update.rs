@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use faf_domain::state::{
-    should_update, whats_new_on_startup, ClientRelease, ClientReleaseNotesStatus,
+    should_update, whats_new_on_startup, AppState, ClientRelease, ClientReleaseNotesStatus,
     ClientUpdateCommand, ClientUpdateEvent, ClientUpdateStatus, JoinState, MatchmakingState,
     NotificationAction, NotificationKind, SettingsEvent, WhatsNewOnStartup,
 };
@@ -530,24 +530,28 @@ const INSTALL_WAIT_POLL: Duration = Duration::from_millis(500);
 /// A game, join, matchmaker search, lesson or tutorial launch is under way:
 /// the client must not close.
 fn playing(out: &EventSink) -> bool {
-    out.with_state(|state| {
-        // A join that ended in failure is over: it must not hold the update
-        // back as though a game were running.
-        !matches!(
-            state.lobby.join,
-            JoinState::Idle | JoinState::Failed { .. } | JoinState::LaunchFailed { .. }
-        ) || !matches!(
-            state.lobby.matchmaking,
-            MatchmakingState::Idle | MatchmakingState::Cancelled { .. }
-        ) || matches!(
-            state.training.lesson_launch,
-            faf_domain::state::LessonLaunch::Preparing { .. }
-                | faf_domain::state::LessonLaunch::Playing { .. }
-        ) || matches!(
-            state.tutorials.launch,
-            faf_domain::state::TutorialLaunchStatus::Preparing { .. }
-        )
-    })
+    out.with_state(game_under_way)
+}
+
+/// [`playing`], for a caller that holds the state itself: the restart that
+/// applies a setting (`App::closing_would_interrupt`).
+pub(crate) fn game_under_way(state: &AppState) -> bool {
+    // A join that ended in failure is over: it must not hold the update
+    // back as though a game were running.
+    !matches!(
+        state.lobby.join,
+        JoinState::Idle | JoinState::Failed { .. } | JoinState::LaunchFailed { .. }
+    ) || !matches!(
+        state.lobby.matchmaking,
+        MatchmakingState::Idle | MatchmakingState::Cancelled { .. }
+    ) || matches!(
+        state.training.lesson_launch,
+        faf_domain::state::LessonLaunch::Preparing { .. }
+            | faf_domain::state::LessonLaunch::Playing { .. }
+    ) || matches!(
+        state.tutorials.launch,
+        faf_domain::state::TutorialLaunchStatus::Preparing { .. }
+    )
 }
 
 /// The last game is still winding down where the UI cannot see it.

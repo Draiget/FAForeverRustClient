@@ -179,6 +179,7 @@ export const pl: Partial<Record<MessageKey, Message>> = {
   "region.russia": "Rosja",
   "region.hint": "Wybierz Rosję, jeśli logowanie, czat lub pobieranie tam się zawiesza. To samo konto, te same gry.",
   "region.restart": "Uruchom ponownie, aby zastosować",
+  "region.restartBusy": "Klient nie uruchomił się ponownie, bo trwała gra, wyszukiwanie gry lub wysyłanie powtórki. Spróbuj ponownie później.",
 
   "status.bar.aria": "Stan klienta",
   "status.service.chat": "Czat",

@@ -365,6 +365,7 @@ export const en = {
   "region.russia": "Russia",
   "region.hint": "Choose Russia if sign-in, chat or downloads hang there. Same account, same games.",
   "region.restart": "Restart to apply",
+  "region.restartBusy": "The client didn't restart, because a game, a search for one or a replay upload was under way. Try again once that is over.",
 
   // Status bar. The connection words are lowercase on purpose: they render
   // inline after the service name, as in "FAF connected".

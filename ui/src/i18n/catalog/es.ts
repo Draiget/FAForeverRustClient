@@ -177,6 +177,7 @@ export const es: Partial<Record<MessageKey, Message>> = {
   "region.russia": "Rusia",
   "region.hint": "Elige Rusia si allí se quedan colgados el inicio de sesión, el chat o las descargas. Misma cuenta, mismas partidas.",
   "region.restart": "Reiniciar para aplicar",
+  "region.restartBusy": "El cliente no se reinició porque había una partida, una búsqueda de partida o la subida de una repetición en curso. Inténtalo de nuevo cuando termine.",
 
   "status.bar.aria": "Estado del cliente",
   "status.service.chat": "Chat",

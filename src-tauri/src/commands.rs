@@ -500,9 +500,15 @@ pub(crate) fn exit_app(app: tauri::AppHandle) {
 }
 
 /// Start the client again, for a setting that is read only at startup.
+/// `false` when that would cut a game, a search for one or a replay upload
+/// short, and nothing happens then ([`crate::exit::blocks_restart`]).
 #[tauri::command]
-pub(crate) fn restart_app(app: tauri::AppHandle) {
+pub(crate) fn restart_app(app: tauri::AppHandle) -> bool {
+    if crate::exit::blocks_restart(&app) {
+        return false;
+    }
     app.request_restart();
+    true
 }
 
 /// The page has loaded and its close confirmation (`ExitGuard`) is listening.

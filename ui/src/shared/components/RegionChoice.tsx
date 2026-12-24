@@ -5,6 +5,7 @@
 // cannot get past signing in. The backend reads its addresses once, at
 // startup, so a changed choice offers the restart that applies it.
 
+import { useState } from "react";
 import type { Region } from "../../ipc/bindings";
 import { ipc } from "../../ipc/client";
 import { native } from "../../ipc/native";
@@ -23,16 +24,24 @@ export function RegionChoice({ className = "settings-select" }: { className?: st
   const { t } = useTranslation();
   const chosen = useAppStore((s) => s.state.settings.general.region ?? "default");
   const active = useAppStore((s) => s.state.session.region);
+  const [refused, setRefused] = useState(false);
   const save = (region: Region) =>
     ipc.settle({ kind: "Settings", command: { type: "patchGeneral", payload: { patch: { region } } } });
   // Saved once more and waited for: the new process reads the file at once.
-  const restart = () => ipc.run(save(chosen).then(() => native.restartApp()));
+  // The shell refuses during a game, a search or a replay upload.
+  // The choice stays saved.
+  const restart = () => ipc.run(
+    save(chosen).then(() => native.restartApp()).then((restarting) => setRefused(!restarting)),
+  );
   return (
     <>
       <select
         className={className}
         value={chosen}
-        onChange={(event) => ipc.run(save(event.target.value as Region))}
+        onChange={(event) => {
+          setRefused(false);
+          ipc.run(save(event.target.value as Region));
+        }}
         aria-label={t("region.label")}
       >
         {recordEntries(REGIONS).map(([value, label]) => (
@@ -40,6 +49,7 @@ export function RegionChoice({ className = "settings-select" }: { className?: st
         ))}
       </select>
       {chosen !== active && <Button onClick={restart}>{t("region.restart")}</Button>}
+      {chosen !== active && refused && <small className="muted" role="status">{t("region.restartBusy")}</small>}
     </>
   );
 }

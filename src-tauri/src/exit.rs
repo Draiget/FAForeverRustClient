@@ -151,6 +151,15 @@ fn game_activity(online: bool, process_running: bool, lesson_result_pending: boo
     online || process_running || lesson_result_pending
 }
 
+/// Whether a restart has to be refused because it would cut a game or its
+/// replay upload short. Closing hides to the tray and waits for these; a
+/// restart was asked for to see a setting work, so the page says why it did
+/// not happen instead (`commands::restart_app`).
+pub(crate) fn blocks_restart(app: &tauri::AppHandle) -> bool {
+    app.try_state::<Core>()
+        .is_some_and(|core| core.0.closing_would_interrupt())
+}
+
 fn page_is_ready(app: &tauri::AppHandle) -> bool {
     app.try_state::<PageReady>()
         .is_some_and(|ready| ready.0.load(Ordering::SeqCst))
