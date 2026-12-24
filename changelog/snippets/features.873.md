@@ -1,0 +1,1 @@
+- Installed maps can be viewed in 3D from the Maps tab, drawn like in the game.
